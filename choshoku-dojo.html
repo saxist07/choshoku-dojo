@@ -2,10 +2,10 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>模型塗装の調色練習</title>
+    <title>模型調色道場</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -85,7 +85,11 @@
         margin: 0 0 10px;
         letter-spacing: .02em;
       }
-      h2 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
+      .app-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 4px 2px 0; }
+      .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
+      .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
+      .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+      h2 .h2-sub, h3 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
 
       /* ---------- 見本 vs 自分の色 ---------- */
       .swatches {
@@ -121,27 +125,12 @@
         margin-top: 7px; gap: 8px;
       }
       .sw-name { font-weight: 900; font-size: .95rem; }
-      .sw-hex { font-size: .78rem; color: var(--sub); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
-      .vs-badge {
-        position: absolute;
-        left: 50%; top: 62px;
-        transform: translate(-50%, -50%);
-        background: var(--panel);
-        border: 1px solid var(--line);
-        box-shadow: var(--shadow);
-        border-radius: 999px;
-        padding: 6px 14px;
-        font-weight: 900;
-        font-size: .9rem;
-        white-space: nowrap;
-        z-index: 2;
-      }
-      .vs-badge small { font-weight: 500; color: var(--sub); font-size: .72rem; margin-right: 4px; }
-      .meter-row {
-        display: flex; align-items: center; gap: 12px; margin-top: 14px;
-      }
+      /* ---------- 一致度 ---------- */
+      .score-body { margin-top: 12px; }
+      .score-main .score-num { font-size: 1.8rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+      .score-main .score-num small { font-size: 1rem; margin-left: 2px; }
       .meter {
-        flex: 1; height: 12px; border-radius: 999px;
+        margin-top: 6px; height: 12px; border-radius: 999px;
         background: var(--panel-2); border: 1px solid var(--line);
         overflow: hidden;
       }
@@ -151,12 +140,11 @@
         border-radius: 999px;
         transition: width .35s ease, background .35s ease;
       }
-      .score { font-weight: 900; font-size: 1.15rem; min-width: 86px; text-align: right; font-variant-numeric: tabular-nums; }
-      .score small { font-size: .72rem; font-weight: 500; color: var(--sub); display: block; line-height: 1.2; }
+      .de-line { font-size: .85rem; color: var(--sub); margin-top: 10px; font-variant-numeric: tabular-nums; }
+      .de-line strong { color: var(--ink); font-size: 1rem; font-weight: 900; margin: 0 2px; }
+      /* ΔE・一致度の非表示（既定）。ボタンで切り替える */
+      body.score-hidden .score-body { display: none; }
       .best-line { font-size: .8rem; color: var(--sub); margin-top: 6px; font-variant-numeric: tabular-nums; }
-      .toolbar {
-        display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center;
-      }
       .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
       .seg button {
         border: 0; background: var(--panel-2); color: var(--sub);
@@ -170,38 +158,22 @@
         border-radius: 999px; padding: 8px 16px; cursor: pointer; min-height: 2.5rem;
       }
       .btn:active { transform: translateY(1px); }
-      .toolbar .spacer { flex: 1; }
 
-      /* ---------- スティッキープレビュー ---------- */
-      .sticky-bar {
-        position: sticky; top: 8px; z-index: 20;
-        display: flex; align-items: center; gap: 8px;
-        background: var(--panel); border: 1px solid var(--line);
-        border-radius: 12px; box-shadow: var(--shadow);
-        padding: 8px 12px;
-      }
-      .sb-label { font-size: .72rem; font-weight: 700; color: var(--sub); white-space: nowrap; }
-      .sb-sw {
-        flex: 1; height: 34px; min-width: 0;
-        border-radius: 8px; border: 1px solid rgba(0,0,0,.18);
-        box-shadow: inset 0 2px 6px rgba(255,255,255,.25), inset 0 -8px 12px rgba(0,0,0,.10);
-      }
-      .sb-sw.empty {
-        background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 16px 16px;
-        box-shadow: none;
-      }
-      @media (prefers-color-scheme: dark) {
-        .sb-sw.empty { background: repeating-conic-gradient(#2c3237 0% 25%, #383f45 0% 50%) 0 0 / 16px 16px; }
-      }
-      .sb-de, .sb-score { font-size: .78rem; color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
-      .sb-de strong, .sb-score strong { color: var(--ink); font-size: .95rem; font-weight: 900; }
-      @media (max-width: 520px) {
-        .sb-score { display: none; }
-      }
+      /* ---------- 見本カードをスクロール中も上部に固定 ---------- */
+      .compare-card { position: sticky; top: 8px; z-index: 20; }
+      /* 固定中は小さく表示（is-stuck は JS で付け外し） */
+      .compare-card.is-stuck { padding: 10px 12px; }
+      .compare-card.is-stuck .sw-box { height: 56px; }
+      .compare-card.is-stuck .empty-label { font-size: .7rem; padding: 2px; }
+      .compare-card.is-stuck figcaption { margin-top: 3px; }
+      .compare-card.is-stuck .sw-name { font-size: .78rem; }
+      .compare-card .finish-btn { margin-top: 12px; box-shadow: none; }
+      .compare-card.is-stuck .finish-btn { margin-top: 8px; min-height: 2.5rem; padding: 6px; font-size: .92rem; }
 
       /* ---------- ガイド ---------- */
-      .guide-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-      .guide-head h2 { margin: 0; }
+      .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .card-head h2 { margin: 0; }
+      .card-head + #paintRows { margin-top: 10px; }
       #guideBodyWrap { margin-top: 12px; }
       .guide-lead { font-size: .95rem; margin: 0 0 10px; }
       .guide-lead strong { font-weight: 900; }
@@ -287,7 +259,6 @@
         box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer;
       }
       .share { font-size: .8rem; color: var(--sub); min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
-      .paint-note { font-size: .78rem; color: var(--sub); margin-top: 2px; }
       .mixbar-wrap { margin-top: 4px; }
       .mixbar {
         display: flex; height: 18px; border-radius: 6px; overflow: hidden;
@@ -317,26 +288,20 @@
       .result-head .r-sub { font-size: .85rem; color: var(--sub); font-variant-numeric: tabular-nums; }
       .recipe { margin-top: 14px; }
       .recipe h3 { font-size: .88rem; font-weight: 900; margin: 0 0 8px; }
-      .recipe-row { display: grid; grid-template-columns: 74px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; font-size: .8rem; }
-      .recipe-row .r-name { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+      .recipe-row { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; font-size: .8rem; }
+      .recipe-row .r-name { font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
       .recipe-row .r-name .dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); flex: none; }
       .rbar { background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; height: 16px; position: relative; overflow: hidden; }
       .rbar div { height: 100%; }
       .rbar span { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: .7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-      .recipe-legend { display: grid; grid-template-columns: 74px 1fr 1fr; gap: 8px; font-size: .72rem; color: var(--sub); margin-bottom: 4px; }
+      .recipe-legend { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 8px; font-size: .72rem; color: var(--sub); margin-bottom: 4px; }
       .recipe-legend span:nth-child(2), .recipe-legend span:nth-child(3) { text-align: left; }
-      .result-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-      .result-btns .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
-      /* ---------- メモ ---------- */
-      .notes-list { margin: 0; padding-left: 1.15em; font-size: .88rem; }
-      .notes-list li { margin-bottom: 6px; }
-      .notes-list li:last-child { margin-bottom: 0; }
-      .fineprint { font-size: .76rem; color: var(--sub); margin-top: 10px; }
+      /* ---------- 注意書き ---------- */
+      .fineprint { font-size: .76rem; color: var(--sub); margin: 0; padding: 0 4px; }
       @media (max-width: 520px) {
         .sw-box { height: 118px; }
-        .vs-badge { top: 47px; font-size: .82rem; padding: 5px 11px; }
-        .recipe-row, .recipe-legend { grid-template-columns: 62px 1fr 1fr; }
+        .recipe-row, .recipe-legend { grid-template-columns: 76px 1fr 1fr; }
         .paint-sub { font-size: .68rem; }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -344,57 +309,63 @@
       }
     </style>
   </head>
-  <body>
+  <body class="score-hidden">
     <main>
+      <header class="app-header">
+        <h1>模型調色道場</h1>
+        <div class="header-controls">
+          <div class="seg" role="group" aria-label="難易度（選ぶと新しい見本になります）">
+            <button type="button" data-diff="easy" aria-pressed="false">かんたん</button>
+            <button type="button" data-diff="normal" aria-pressed="true">ふつう</button>
+            <button type="button" data-diff="hard" aria-pressed="false">むずかしい</button>
+          </div>
+          <button type="button" class="btn icon-btn" id="newTargetBtn" aria-label="新しい見本にする" title="新しい見本にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+        </div>
+      </header>
+
       <!-- 見本と比較 -->
-      <section class="card" aria-label="見本との比較">
+      <section class="card compare-card" aria-label="見本との比較">
         <div class="swatches">
           <figure class="sw">
             <div class="sw-box" id="targetBox"></div>
             <figcaption>
               <span class="sw-name">見本</span>
-              <span class="sw-hex" id="targetHex"></span>
             </figcaption>
           </figure>
           <figure class="sw">
             <div class="sw-box empty" id="mineBox"><span class="empty-label" id="mineEmpty">まだ何も<br />混ぜていません</span></div>
             <figcaption>
               <span class="sw-name">あなたの調色</span>
-              <span class="sw-hex" id="mineHex">—</span>
             </figcaption>
           </figure>
-          <div class="vs-badge"><small>色差 ΔE</small><span id="deVal">—</span></div>
         </div>
-        <div class="meter-row">
-          <div class="meter" role="img" aria-label="一致度のメーター"><div class="meter-fill" id="meterFill"></div></div>
-          <div class="score"><span id="scoreVal">0</span>%<small>一致度</small></div>
-        </div>
-        <div class="best-line" id="bestLine">この見本でのベスト： まだ記録なし</div>
-        <div class="toolbar">
-          <div class="seg" role="group" aria-label="難易度">
-            <button type="button" data-diff="easy">かんたん</button>
-            <button type="button" data-diff="normal" aria-pressed="true">ふつう</button>
-            <button type="button" data-diff="hard">むずかしい</button>
-          </div>
-          <span class="spacer"></span>
-          <button type="button" class="btn" id="newTargetBtn">見本を変える</button>
-          <button type="button" class="btn" id="resetBtn">配合リセット</button>
-        </div>
+        <!-- 完成（判定結果は直下の一致度セクションに表示）。カードごと上部に固定される -->
+        <button type="button" class="finish-btn" id="finishBtn">これで完成（判定する）</button>
       </section>
 
-      <!-- スティッキープレビュー：スクロールしても今の色が常に見える -->
-      <div class="sticky-bar" aria-label="見本と現在の調色">
-        <span class="sb-label">見本</span>
-        <span class="sb-sw" id="sbTarget"></span>
-        <span class="sb-label">あなた</span>
-        <span class="sb-sw empty" id="sbMine"></span>
-        <span class="sb-de">ΔE <strong id="sbDe">—</strong></span>
-        <span class="sb-score"><strong id="sbScore">0</strong>% 一致</span>
-      </div>
+      <!-- 一致度と判定 -->
+      <section class="card" aria-label="一致度と判定">
+        <div class="card-head">
+          <h2>一致度<span class="h2-sub">見本との近さ</span></h2>
+          <button type="button" class="btn" id="scoreToggle" aria-expanded="false" aria-controls="scoreBody">一致度を表示</button>
+        </div>
+        <div class="score-body" id="scoreBody">
+          <div class="score-main">
+            <span class="score-num"><span id="scoreVal">0</span><small>%</small></span>
+          </div>
+          <div class="meter" role="img" aria-label="一致度のメーター"><div class="meter-fill" id="meterFill"></div></div>
+          <div class="de-line">色差 ΔE<strong id="deVal">—</strong>（0 に近いほど見本に近い。2 以下なら目ではほぼ見分けがつきません）</div>
+          <div class="best-line" id="bestLine">この見本でのベスト： まだ記録なし</div>
+        </div>
+        <div class="result" id="resultPanel" hidden></div>
+      </section>
 
       <!-- 塗料パレット -->
       <section class="card" aria-label="塗料パレット">
-        <h2>塗料パレット<span class="h2-sub">滴数で配合します</span></h2>
+        <div class="card-head">
+          <h2>塗料パレット<span class="h2-sub">滴数で配合します</span></h2>
+          <button type="button" class="btn" id="resetBtn">配合リセット</button>
+        </div>
         <div id="paintRows"></div>
         <div class="mixbar-wrap">
           <div class="mixbar" id="mixbar"></div>
@@ -404,7 +375,7 @@
 
       <!-- 近づけるためのガイド（ヒント：既定では非表示） -->
       <section class="card" aria-label="近づけるためのガイド">
-        <div class="guide-head">
+        <div class="card-head">
           <h2>近づけるには<span class="h2-sub">ずれた理由と、足して直す次の一手</span></h2>
           <button type="button" class="btn" id="guideToggle" aria-expanded="false" aria-controls="guideBodyWrap">ヒントを見る</button>
         </div>
@@ -413,24 +384,8 @@
         </div>
       </section>
 
-      <!-- 完成・判定 -->
-      <section aria-label="完成と判定">
-        <button type="button" class="finish-btn" id="finishBtn">これで完成（判定する）</button>
-        <div class="card result" id="resultPanel" hidden></div>
-      </section>
-
-      <!-- 実塗料メモ -->
-      <section class="card" aria-label="実塗料についてのメモ">
-        <h2>実塗料メモ<span class="h2-sub">混色の癖はメーカーの注意書きどおり</span></h2>
-        <ul class="notes-list">
-          <li><strong>三原色は3色そろうと強く濁ります。</strong>シアン＋マゼンタ＋イエローを全部入れると、色が死んで灰色っぽくなります。2色混色までで色を作るのが基本です。</li>
-          <li><strong>2原色を含む色に残りの1原色を足すのも濁りの元。</strong>緑（シアン＋イエロー）にマゼンタを足す、といった混ぜ方は慎重に。</li>
-          <li><strong>白を混ぜても鮮やかさは上がりません。</strong>白は明るくする代わりに彩度を下げ、パステル方向に寄せます。「鮮やかにしたいのに白を足す」は逆効果です。</li>
-          <li><strong>黒は少量でも強く効きます。</strong>暗くなるだけでなく彩度を奪ってくすませます。暗くしたいだけなら、黒ではなく補色（反対色）の原色を少し足す方が色が濁りにくいです。</li>
-          <li>このアプリの混色は、実際の顔料に近い<strong>減法混色</strong>（反射率の幾何平均）で計算し、見本との差は知覚的に均等な <strong>Lab 色空間の ΔE（CIEDE2000）</strong>で判定しています。</li>
-        </ul>
-        <p class="fineprint">使用塗料の想定：ガイアノーツ「純色シリーズ」（033 純色シアン／034 純色マゼンタ／035 純色イエロー）、GSIクレオス「色ノ源」（CR1 シアン／CR2 マゼンタ／CR3 イエロー）相当の顔料三原色。シアンはフタロシアニン系のやや緑寄りの青、マゼンタはキナクリドン系の青みのある赤、イエローは鮮やかな中黄です。</p>
-      </section>
+      <!-- 注意書き -->
+      <footer class="fineprint">※ このアプリの混色は、実際の顔料に近い減法混色（反射率の幾何平均）で計算し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。</footer>
     </main>
 
     <script>
@@ -440,33 +395,28 @@
       var PAINTS = [
         {
           id: "C", name: "シアン", css: "#008ed0",
-          sub: "ガイア純色シアン 033／クレオス色ノ源 CR1 相当",
-          chip: [0, 142, 208],
-          note: "フタロシアニン系。やや緑寄りの青。イエローと混ぜると緑、マゼンタと混ぜると青になります。"
+          sub: "純色シアン相当（フタロシアニン系）",
+          chip: [0, 142, 208]
         },
         {
           id: "M", name: "マゼンタ", css: "#cb0069",
-          sub: "ガイア純色マゼンタ 034／クレオス色ノ源 CR2 相当",
-          chip: [203, 0, 105],
-          note: "キナクリドン系。青みのあるピンク〜赤。イエローと混ぜると赤〜橙になります。"
+          sub: "純色マゼンタ相当（キナクリドン系）",
+          chip: [203, 0, 105]
         },
         {
           id: "Y", name: "イエロー", css: "#facd00",
-          sub: "ガイア純色イエロー 035／クレオス色ノ源 CR3 相当",
-          chip: [250, 205, 0],
-          note: "鮮やかな中黄。色を黄み・暖かみ方向へ寄せます。"
+          sub: "純色イエロー相当",
+          chip: [250, 205, 0]
         },
         {
           id: "W", name: "ホワイト", css: "#f6f6f3",
-          sub: "チタニウムホワイト系",
-          chip: [246, 246, 243],
-          note: "明るくなりますが彩度は下がり、パステル化します。白で鮮やかにはなりません。"
+          sub: "一般的なホワイト",
+          chip: [246, 246, 243]
         },
         {
           id: "K", name: "ブラック", css: "#1a1a1e",
-          sub: "カーボンブラック系",
-          chip: [26, 26, 30],
-          note: "少量でも強く暗くし、彩度を奪ってくすませます。入れすぎ注意。"
+          sub: "一般的なブラック",
+          chip: [26, 26, 30]
         }
       ];
       var MAX_DROPS = 40;
@@ -715,7 +665,7 @@
         if (total === 0) {
           // 最初の一手：単色で始めた場合の ΔE が一番小さい原色をすすめる
           var best = null;
-          PAINTS.forEach(function (p) {
+          PAINTS.filter(function (p) { return p.id === "C" || p.id === "M" || p.id === "Y"; }).forEach(function (p) {
             var trial = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
             trial[p.id] = 15;
             var rgb = mixRGB(trial);
@@ -763,6 +713,9 @@
         var chromaCollapsed = dC > 14 && curDE > 11;
         var stuck = curDE > 9 && bestAddGain < 0.6 && (kShare >= 0.08 || (cShare > 0 && mShare > 0 && yShare > 0) || wShare >= 0.35);
         var irrecoverable = blackSevere || tripleSevere || whiteSevere || chromaCollapsed || stuck;
+        // 作り直しレシピが今より良くならない（同じ配合・悪化・空）なら、作り直しは勧めない
+        var rebuild = irrecoverable ? buildRebuildRecipe(state.drops, lab, tLab) : null;
+        if (irrecoverable && (rebuild.dE === null || rebuild.dE >= curDE)) irrecoverable = false;
 
         /* ---- 方向の分析（Lab差分から） ---- */
         var summary = [];
@@ -783,7 +736,6 @@
 
         /* ===== 取り返しがつかない場合：作り直し前提の減らすレシピ ===== */
         if (irrecoverable) {
-          var rebuild = buildRebuildRecipe(state.drops, lab, tLab);
           var cause = "濁りが強すぎます";
           if (blackSevere) cause = "黒が多すぎて、色が死んでいます（配合の " + Math.round(kShare * 100) + "%が黒）";
           else if (tripleSevere) cause = "三原色が3色そろって、強く濁っています";
@@ -951,7 +903,6 @@
                   '" style="--pc:' + p.css + '" aria-label="' + p.name + 'の滴数" />' +
                 '<span class="share" id="share-' + p.id + '">0%</span>' +
               '</div>' +
-              '<div class="paint-note">' + p.note + '</div>' +
             '</div>';
         });
         wrap.innerHTML = html;
@@ -981,30 +932,21 @@
         // 見本
         var t = state.target;
         document.getElementById("targetBox").style.background = "rgb(" + t.rgb.join(",") + ")";
-        document.getElementById("targetHex").textContent = toHex(t.rgb);
-        document.getElementById("sbTarget").style.background = "rgb(" + t.rgb.join(",") + ")";
 
         // 自分の色
         var total = totalDrops(state.drops);
         var mineBox = document.getElementById("mineBox");
-        var mineHex = document.getElementById("mineHex");
         var deVal = document.getElementById("deVal");
         var scoreVal = document.getElementById("scoreVal");
         var meterFill = document.getElementById("meterFill");
 
-        var sbMine = document.getElementById("sbMine");
         if (total === 0) {
           mineBox.classList.add("empty");
           mineBox.style.background = "";
           document.getElementById("mineEmpty").style.display = "flex";
-          mineHex.textContent = "—";
           deVal.textContent = "—";
           scoreVal.textContent = "0";
           meterFill.style.width = "0%";
-          sbMine.classList.add("empty");
-          sbMine.style.background = "";
-          document.getElementById("sbDe").textContent = "—";
-          document.getElementById("sbScore").textContent = "0";
         } else {
           var rgb = mixRGB(state.drops);
           var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
@@ -1012,16 +954,11 @@
           mineBox.classList.remove("empty");
           document.getElementById("mineEmpty").style.display = "none";
           mineBox.style.background = "rgb(" + rgb.join(",") + ")";
-          mineHex.textContent = toHex(rgb);
           deVal.textContent = dE.toFixed(1);
           var sc = scoreFromDE(dE);
           scoreVal.textContent = sc;
-          sbMine.classList.remove("empty");
-          sbMine.style.background = "rgb(" + rgb.join(",") + ")";
-          document.getElementById("sbDe").textContent = dE.toFixed(1);
-          document.getElementById("sbScore").textContent = sc;
           meterFill.style.width = sc + "%";
-          meterFill.style.background = dE <= 3 ? "var(--good)" : dE <= 8 ? "var(--accent)" : "#c2543a";
+          meterFill.style.background = dE <= 3 ? "var(--good)" : dE <= 8 ? "var(--accent)" : "var(--bad-line)";
           if (state.bestDE === null || dE < state.bestDE) state.bestDE = dE;
         }
         document.getElementById("bestLine").textContent = state.bestDE === null
@@ -1075,16 +1012,18 @@
         var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
         var dE = deltaE00(lab, state.target.lab);
         var r = rankFor(dE);
-        var maxDrops = Math.max.apply(null, PAINTS.map(function (p) {
-          return Math.max(state.target.recipe[p.id], state.drops[p.id]);
-        }).concat([1]));
+        // 色は配合の比率で決まるため、滴数ではなく割合で比較する
+        var maxShare = Math.max.apply(null, PAINTS.map(function (p) {
+          return Math.max(share(state.target.recipe, p.id), share(state.drops, p.id));
+        }));
 
         var rows = "";
         PAINTS.forEach(function (p) {
           var mine = state.drops[p.id], ans = state.target.recipe[p.id];
+          var mineShare = share(state.drops, p.id), ansShare = share(state.target.recipe, p.id);
           rows += '<div class="recipe-row"><span class="r-name"><span class="dot" style="background:' + p.css + '"></span>' + p.name + '</span>' +
-            '<span class="rbar"><div style="width:' + (mine / maxDrops * 100) + '%;background:' + p.css + '"></div><span>' + mine + '滴</span></span>' +
-            '<span class="rbar"><div style="width:' + (ans / maxDrops * 100) + '%;background:' + p.css + '"></div><span>' + ans + '滴</span></span></div>';
+            '<span class="rbar"><div style="width:' + (mineShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(mineShare * 100) + '%・' + mine + '滴</span></span>' +
+            '<span class="rbar"><div style="width:' + (ansShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(ansShare * 100) + '%・' + ans + '滴</span></span></div>';
         });
 
         panel.hidden = false;
@@ -1093,16 +1032,8 @@
           '<div><div class="r-title">' + r.title + '</div>' +
           '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%</div></div></div>' +
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
-          '<div class="recipe"><h3>配合の答え合わせ</h3>' +
-          '<div class="recipe-legend"><span></span><span>あなたの配合</span><span>見本の配合</span></div>' + rows + '</div>' +
-          '<div class="result-btns">' +
-          '<button type="button" class="btn" id="keepAdjustBtn">このまま調整をつづける</button>' +
-          '<button type="button" class="btn primary" id="nextTargetBtn">次の見本へ</button></div>';
-        document.getElementById("keepAdjustBtn").addEventListener("click", hideResult);
-        document.getElementById("nextTargetBtn").addEventListener("click", function () {
-          newTarget();
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        });
+          '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
+          '<div class="recipe-legend"><span></span><span>あなたの配合（' + toHex(rgb) + '）</span><span>見本の配合（' + toHex(state.target.rgb) + '）</span></div>' + rows + '</div>';
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
 
@@ -1136,7 +1067,52 @@
         guideToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
         guideToggleBtn.textContent = open ? "ヒントを閉じる" : "ヒントを見る";
       });
+      var scoreToggleBtn = document.getElementById("scoreToggle");
+      scoreToggleBtn.addEventListener("click", function () {
+        var hidden = document.body.classList.toggle("score-hidden");
+        scoreToggleBtn.setAttribute("aria-expanded", hidden ? "false" : "true");
+        scoreToggleBtn.textContent = hidden ? "一致度を表示" : "一致度を隠す";
+      });
       document.getElementById("newTargetBtn").addEventListener("click", newTarget);
+
+      /* 見本カードが上部に固定されている間は小さく表示する。
+         縮んだ分（shrinkDelta）だけ下の要素がずれないよう margin-bottom で補い、
+         切り替えは「縮んだカードの直下に次の要素が来る位置」で行う。
+         こうすると切り替えの瞬間に空白が出ず、表示が跳ねない */
+      var compareCard = document.querySelector(".compare-card");
+      var appHeader = document.querySelector(".app-header");
+      var mainGap = parseFloat(getComputedStyle(document.querySelector("main")).rowGap) || 0;
+      var stickyTop = parseFloat(getComputedStyle(compareCard).top) || 0;
+      var shrinkDelta = 0;
+      function measureShrink() {
+        // 通常表示と縮小表示の高さの差を測る（同期処理なので画面には出ない）
+        var fullH = compareCard.offsetHeight;
+        compareCard.classList.add("is-stuck");
+        shrinkDelta = fullH - compareCard.offsetHeight;
+        compareCard.classList.remove("is-stuck");
+      }
+      function setStuck(stuck) {
+        if (stuck === compareCard.classList.contains("is-stuck")) return;
+        compareCard.classList.toggle("is-stuck", stuck);
+        compareCard.style.marginBottom = stuck ? shrinkDelta + "px" : "";
+      }
+      function updateStuck() {
+        // カード本来の位置（ヘッダー直下）が、縮む分だけ固定位置より上に来たら縮小
+        setStuck(appHeader.getBoundingClientRect().bottom + mainGap + shrinkDelta < stickyTop);
+      }
+      function refreshStuck() {
+        // 中身の高さが変わったときは、差分を測り直す
+        setStuck(false);
+        measureShrink();
+        // 判定結果へスクロールしたとき、固定中の（縮んだ）見本カードに隠れないようにする
+        document.getElementById("resultPanel").style.scrollMarginTop =
+          (stickyTop + compareCard.offsetHeight - shrinkDelta + mainGap) + "px";
+        updateStuck();
+      }
+      window.addEventListener("scroll", updateStuck, { passive: true });
+      window.addEventListener("resize", refreshStuck);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshStuck);
+      refreshStuck();
       document.getElementById("resetBtn").addEventListener("click", function () {
         state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
         state.bestDE = null;
