@@ -174,51 +174,72 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb) {
 }
 
 /* ================= 結果のシェア =================
-   URL のハッシュに「難易度・見本の配合・シェアした人の配合」を入れる。
-   例: result.html#v=1&d=normal&t=10.0.5.3.0&m=12.0.6.3.0
-   （t / m は PAINTS の順の滴数。ΔE とランクは配合から計算し直すので URL には入れない）
-   ゲーム画面への挑戦リンクも同じ形式（index.html#…）。 */
+   URL のハッシュに「難易度・見本の配合・シェアした人の配合」を難読化して入れる。
+   例: result.html#r=XXXXXXXXXXXXXXXXXX （ゲーム画面への挑戦リンクも index.html#r=… で同じ形式）
+   中身（13 バイト）: [版=1, 難易度, 見本の滴数×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
+   これを固定キーとの XOR（直前の出力も混ぜる）で見えにくくし、URL 用の Base64 にする。
+   答えが URL から一目で読めないようにするための難読化で、暗号ではない（ソースを読めば復元できる）。
+   ΔE とランクは配合から計算し直すので URL には入れない。 */
 var SITE_URL = "https://saxist07.github.io/choshoku-dojo/";
 var DIFFICULTIES = ["easy", "normal", "hard"];
 var DIFFICULTY_LABELS = { easy: "かんたん", normal: "ふつう", hard: "むずかしい" };
+var SHARE_VERSION = 1;
+var SHARE_KEY = [0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a, 0x7c, 0x15, 0xf3, 0x9c, 0xc0, 0x60, 0x5c];
 function siteBaseUrl() {
   // ローカル（file://）で開いているときも公開 URL で共有する
   return /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/[^\/]*$/, "") : SITE_URL;
 }
-function encodeDrops(recipe) {
-  return PAINTS.map(function (p) { return recipe[p.id] || 0; }).join(".");
+function shareChecksum(bytes) {
+  var sum = 0;
+  for (var i = 0; i < bytes.length; i++) sum = (sum + bytes[i] * (i + 7)) % 256;
+  return sum;
 }
 function buildShareHash(difficulty, target, mine) {
-  return "#v=1&d=" + difficulty + "&t=" + encodeDrops(target) + (mine ? "&m=" + encodeDrops(mine) : "");
+  var bytes = [SHARE_VERSION, DIFFICULTIES.indexOf(difficulty)];
+  PAINTS.forEach(function (p) { bytes.push(target[p.id] || 0); });
+  PAINTS.forEach(function (p) { bytes.push(mine ? mine[p.id] || 0 : 0); });
+  bytes.push(shareChecksum(bytes));
+  var out = "", prev = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    prev = bytes[i] ^ SHARE_KEY[i] ^ prev;
+    out += String.fromCharCode(prev);
+  }
+  return "#r=" + btoa(out).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-/* "10.0.5.3.0" → 配合。不正（数でない・範囲外・全部 0）なら null */
-function parseDrops(str) {
-  var parts = (str || "").split(".");
-  if (parts.length !== PAINTS.length) return null;
+/* 配合を読み取る。範囲外なら null、全部 0 なら空（{}）として区別する */
+function dropsFrom(bytes, offset) {
   var recipe = {};
-  for (var i = 0; i < parts.length; i++) {
-    if (!/^\d{1,2}$/.test(parts[i])) return null;
-    var n = parseInt(parts[i], 10);
-    if (n > MAX_DROPS) return null;
-    recipe[PAINTS[i].id] = n;
+  for (var i = 0; i < PAINTS.length; i++) {
+    if (bytes[offset + i] > MAX_DROPS) return null;
+    recipe[PAINTS[i].id] = bytes[offset + i];
   }
-  return totalDrops(recipe) > 0 ? recipe : null;
+  return recipe;
 }
-/* 不正な値は null。m は省略可（あれば検証する）。値は数値として検証し、文字列のまま HTML に埋め込まない */
+/* 不正な値（形式違い・改変・範囲外）は null。シェアした人の配合は省略可（mine: null） */
 function parseShareHash(hash) {
-  if (!hash || hash.charAt(0) !== "#") return null;
-  var params = new URLSearchParams(hash.slice(1));
-  if (params.get("v") !== "1") return null;
-  var difficulty = params.get("d");
-  if (DIFFICULTIES.indexOf(difficulty) < 0) return null;
-  var target = parseDrops(params.get("t"));
-  if (!target) return null;
-  var mine = null;
-  if (params.has("m")) {
-    mine = parseDrops(params.get("m"));
-    if (!mine) return null;
+  var m = /^#r=([A-Za-z0-9_-]{18})$/.exec(hash || "");
+  if (!m) return null;
+  var raw;
+  try {
+    raw = atob(m[1].replace(/-/g, "+").replace(/_/g, "/"));
+  } catch (e) {
+    return null;
   }
-  return { difficulty: difficulty, target: target, mine: mine };
+  if (raw.length !== SHARE_KEY.length) return null;
+  var bytes = [], prev = 0;
+  for (var i = 0; i < raw.length; i++) {
+    var c = raw.charCodeAt(i);
+    bytes.push(c ^ SHARE_KEY[i] ^ prev);
+    prev = c;
+  }
+  if (shareChecksum(bytes.slice(0, -1)) !== bytes[bytes.length - 1]) return null;
+  if (bytes[0] !== SHARE_VERSION) return null;
+  var difficulty = DIFFICULTIES[bytes[1]];
+  if (!difficulty) return null;
+  var n = PAINTS.length;
+  var target = dropsFrom(bytes, 2), mine = dropsFrom(bytes, 2 + n);
+  if (!target || !mine || totalDrops(target) === 0) return null;
+  return { difficulty: difficulty, target: target, mine: totalDrops(mine) > 0 ? mine : null };
 }
 /* 見本と配合から ΔE とランクを計算する */
 function judge(target, mine) {
