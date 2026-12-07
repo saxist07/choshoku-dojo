@@ -124,6 +124,8 @@ function toHex(rgb) {
   }).join("").toUpperCase();
 }
 function scoreFromDE(dE) { return Math.max(0, Math.min(100, Math.round(100 - dE * 2.6))); }
+/* 一致度メーターの色（近い: 緑 / まずまず: アクセント / 遠い: 赤） */
+function meterColor(dE) { return dE <= 3 ? "var(--good)" : dE <= 8 ? "var(--accent)" : "var(--bad-line)"; }
 
 function totalDrops(d) {
   var t = 0;

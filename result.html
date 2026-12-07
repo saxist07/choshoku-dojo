@@ -51,11 +51,16 @@
           return;
         }
         var j = judge(shared.target, shared.mine);
+        var score = scoreFromDE(j.dE);
         var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target, shared.mine);
         card.innerHTML =
           '<div class="result-head"><div class="rank">' + j.rank.rank + '</div>' +
           '<div><div class="r-title">' + j.rank.title + '</div>' +
-          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(j.dE) + '% ／ 難易度 ' + DIFFICULTY_LABELS[shared.difficulty] + '</div></div></div>' +
+          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ 難易度 ' + DIFFICULTY_LABELS[shared.difficulty] + '</div></div></div>' +
+          '<div class="result-score">' +
+            '<div class="score-main"><span class="score-label">一致度</span><span class="score-num">' + score + '<small>%</small></span></div>' +
+            '<div class="meter" role="img" aria-label="一致度 ' + score + '%"><div class="meter-fill" style="width:' + score + '%;background:' + meterColor(j.dE) + '"></div></div>' +
+          '</div>' +
           '<div class="swatches">' +
             '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.target.rgb.join(",") + ')"></div><figcaption><span class="sw-name">見本</span></figcaption></figure>' +
             '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.mine.rgb.join(",") + ')"></div><figcaption><span class="sw-name">シェアした人の調色</span></figcaption></figure>' +

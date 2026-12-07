@@ -311,3 +311,8 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .spoiler { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
 .spoiler summary { cursor: pointer; font-weight: 900; font-size: .9rem; color: var(--accent); }
 .spoiler .recipe { margin-top: 10px; }
+.result-score { margin-top: 16px; }
+.result-score .score-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.result-score .score-label { font-size: .9rem; font-weight: 900; color: var(--sub); }
+.result-score .score-num { font-size: 2.8rem; }
+.result-score .score-num small { font-size: 1.3rem; }

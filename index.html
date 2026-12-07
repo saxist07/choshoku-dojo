@@ -535,7 +535,7 @@
           var sc = scoreFromDE(dE);
           scoreVal.textContent = sc;
           meterFill.style.width = sc + "%";
-          meterFill.style.background = dE <= 3 ? "var(--good)" : dE <= 8 ? "var(--accent)" : "var(--bad-line)";
+          meterFill.style.background = meterColor(dE);
           if (state.bestDE === null || dE < state.bestDE) state.bestDE = dE;
         }
         document.getElementById("bestLine").textContent = state.bestDE === null
