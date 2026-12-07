@@ -164,11 +164,11 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb) {
   }));
   var rows = "";
   PAINTS.forEach(function (p) {
-    var m = mine[p.id] || 0, a = target[p.id] || 0;
-    var ms = share(mine, p.id), as = share(target, p.id);
+    var mineDrops = mine[p.id] || 0, targetDrops = target[p.id] || 0;
+    var mineShare = share(mine, p.id), targetShare = share(target, p.id);
     rows += '<div class="recipe-row"><span class="r-name"><span class="dot" style="background:' + p.css + '"></span>' + p.name + '</span>' +
-      '<span class="rbar"><div style="width:' + (ms / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(ms * 100) + '%・' + m + '滴</span></span>' +
-      '<span class="rbar"><div style="width:' + (as / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(as * 100) + '%・' + a + '滴</span></span></div>';
+      '<span class="rbar"><div style="width:' + (mineShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(mineShare * 100) + '%・' + mineDrops + '滴</span></span>' +
+      '<span class="rbar"><div style="width:' + (targetShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(targetShare * 100) + '%・' + targetDrops + '滴</span></span></div>';
   });
   return '<div class="recipe-legend"><span></span><span>' + escapeHtml(mineLabel) + '（' + toHex(mineRgb) + '）</span><span>見本の配合（' + toHex(targetRgb) + '）</span></div>' + rows;
 }
