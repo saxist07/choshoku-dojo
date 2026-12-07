@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="見本の色に、シアン・マゼンタ・イエロー・ホワイト・ブラックの5色を混ぜて近づける、模型塗装の調色練習ゲーム。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="模型調色道場" />
+    <meta property="og:description" content="見本の色に、5色の塗料を混ぜて近づける模型塗装の調色練習ゲーム。" />
+    <meta property="og:url" content="https://saxist07.github.io/choshoku-dojo/" />
+    <meta property="og:image" content="https://saxist07.github.io/choshoku-dojo/ogp.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:," />
     <title>模型調色道場</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -277,6 +287,12 @@
       .finish-btn:active { transform: translateY(1px); }
       .result { margin-top: 14px; }
       .result-head { display: flex; align-items: center; gap: 14px; }
+      .share-btn {
+        display: inline-flex; align-items: center; text-decoration: none;
+        background: var(--ink); color: var(--panel); border-color: var(--ink);
+      }
+      .shared-banner { padding: 12px 16px; font-size: .9rem; border-color: var(--accent); }
+      .shared-banner strong { display: block; color: var(--accent); }
       .rank {
         font-size: 2.6rem; font-weight: 900; line-height: 1;
         width: 76px; height: 76px; flex: none;
@@ -342,6 +358,12 @@
         <!-- 完成（判定結果は直下の一致度セクションに表示）。カードごと上部に固定される -->
         <button type="button" class="finish-btn" id="finishBtn">これで完成（判定する）</button>
       </section>
+
+      <!-- シェアされた URL で開いたときの案内 -->
+      <div class="card shared-banner" id="sharedBanner" role="status" hidden>
+        <strong>シェアされた見本です</strong>
+        <span id="sharedBannerText"></span>
+      </div>
 
       <!-- 一致度と判定 -->
       <section class="card" aria-label="一致度と判定">
@@ -567,9 +589,52 @@
           if (totalDrops(recipe) < 6) continue;
           return { recipe: recipe, rgb: rgb, lab: lab };
         }
-        var fallback = { C: 8, M: 0, Y: 10, W: 4, K: 0 };
-        var frgb = mixRGB(fallback);
-        return { recipe: fallback, rgb: frgb, lab: rgbToLab(frgb[0], frgb[1], frgb[2]) };
+        return targetFromRecipe({ C: 8, M: 0, Y: 10, W: 4, K: 0 });
+      }
+      function targetFromRecipe(recipe) {
+        var rgb = mixRGB(recipe);
+        return { recipe: recipe, rgb: rgb, lab: rgbToLab(rgb[0], rgb[1], rgb[2]) };
+      }
+
+      /* ================= 結果のシェア =================
+         URL のハッシュに「見本の配合・難易度・ΔE」を入れて共有する。
+         例: #v=1&d=normal&t=10.0.5.3.0&e=32 （t は PAINTS の順の滴数、e は ΔE×10）
+         開いた人は同じ見本に挑戦できる。自分の配合（答え）は入れない。 */
+      var SHARE_URL = "https://saxist07.github.io/choshoku-dojo/";
+      var DIFFICULTIES = ["easy", "normal", "hard"];
+      function shareBaseUrl() {
+        // ローカル（file://）で開いているときも公開 URL で共有する
+        return /^https?:$/.test(location.protocol) ? location.origin + location.pathname : SHARE_URL;
+      }
+      function buildShareHash(target, difficulty, dE) {
+        var drops = PAINTS.map(function (p) { return target.recipe[p.id] || 0; });
+        return "#v=1&d=" + difficulty + "&t=" + drops.join(".") + "&e=" + Math.round(dE * 10);
+      }
+      /* 不正な値は null（通常起動）。値は数値として検証し、HTML には埋め込まない */
+      function parseShareHash(hash) {
+        if (!hash || hash.charAt(0) !== "#") return null;
+        var params = new URLSearchParams(hash.slice(1));
+        if (params.get("v") !== "1") return null;
+        var difficulty = params.get("d");
+        if (DIFFICULTIES.indexOf(difficulty) < 0) return null;
+        var parts = (params.get("t") || "").split(".");
+        if (parts.length !== PAINTS.length) return null;
+        var recipe = {};
+        for (var i = 0; i < parts.length; i++) {
+          if (!/^\d{1,2}$/.test(parts[i])) return null;
+          var n = parseInt(parts[i], 10);
+          if (n > MAX_DROPS) return null;
+          recipe[PAINTS[i].id] = n;
+        }
+        if (totalDrops(recipe) === 0) return null;
+        var e = params.get("e");
+        if (!/^\d{1,4}$/.test(e || "")) return null;
+        return { difficulty: difficulty, recipe: recipe, dE: parseInt(e, 10) / 10 };
+      }
+      function shareIntentUrl(rank, dE) {
+        var text = "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場";
+        var url = shareBaseUrl() + buildShareHash(state.target, state.difficulty, dE);
+        return "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 
       /* ================= ガイド生成 ================= */
@@ -1032,30 +1097,55 @@
           '<div><div class="r-title">' + r.title + '</div>' +
           '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%</div></div></div>' +
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
+          '<a class="btn share-btn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
           '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
           '<div class="recipe-legend"><span></span><span>あなたの配合（' + toHex(rgb) + '）</span><span>見本の配合（' + toHex(state.target.rgb) + '）</span></div>' + rows + '</div>';
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
 
-      function newTarget() {
-        state.target = genTarget();
+      function startTarget(target) {
+        state.target = target;
         state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
         state.bestDE = null;
         hideResult();
         render();
       }
+      function newTarget() {
+        document.getElementById("sharedBanner").hidden = true;
+        startTarget(genTarget());
+      }
+      function updateDifficultyButtons() {
+        var btns = document.querySelectorAll(".seg button");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-diff") === state.difficulty ? "true" : "false");
+        }
+      }
+      /* シェアされた URL で開かれたら、その見本で始める。成功したら true */
+      function applySharedHash() {
+        var shared = parseShareHash(location.hash);
+        if (!shared) return false;
+        // ハッシュは消しておく（見本を変えたあとに古い URL が残らないように）
+        history.replaceState(null, "", location.pathname + location.search);
+        state.difficulty = shared.difficulty;
+        updateDifficultyButtons();
+        var r = rankFor(shared.dE);
+        document.getElementById("sharedBannerText").textContent =
+          "シェアした人の結果はランク" + r.rank + "（ΔE " + shared.dE.toFixed(1) + "）。同じ見本に挑戦してみよう！";
+        document.getElementById("sharedBanner").hidden = false;
+        startTarget(targetFromRecipe(shared.recipe));
+        return true;
+      }
 
       /* ================= 初期化 ================= */
       buildPaintRows();
-      state.target = genTarget();
-      render();
+      if (!applySharedHash()) startTarget(genTarget());
+      window.addEventListener("hashchange", applySharedHash);
 
       var segBtns = document.querySelectorAll(".seg button");
       for (var i = 0; i < segBtns.length; i++) {
         segBtns[i].addEventListener("click", function () {
-          for (var j = 0; j < segBtns.length; j++) segBtns[j].setAttribute("aria-pressed", "false");
-          this.setAttribute("aria-pressed", "true");
           state.difficulty = this.getAttribute("data-diff");
+          updateDifficultyButtons();
           newTarget();
         });
       }
