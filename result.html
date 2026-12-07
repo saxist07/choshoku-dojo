@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="模型調色道場でシェアされた調色の結果です。同じ見本に挑戦できます。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="模型調色道場の結果" />
+    <meta property="og:description" content="シェアされた調色の結果です。同じ見本に挑戦してみよう。" />
+    <meta property="og:url" content="https://saxist07.github.io/choshoku-dojo/result.html" />
+    <meta property="og:image" content="https://saxist07.github.io/choshoku-dojo/ogp.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:," />
+    <title>模型調色道場の結果</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header class="app-header">
+        <h1><a href="index.html">模型調色道場</a></h1>
+      </header>
+
+      <!-- シェアされた結果（URL のハッシュから描画） -->
+      <section class="card result-card" id="resultCard" aria-label="シェアされた結果"></section>
+
+      <!-- 注意書き -->
+      <footer class="fineprint">※ このアプリの混色は、実際の顔料に近い減法混色（反射率の幾何平均）で計算し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
+    </main>
+
+    <script src="common.js"></script>
+    <script>
+      "use strict";
+
+      /* シェアされた結果を描画する。ΔE とランクは URL の配合から計算し直す */
+      function renderSharedResult() {
+        var card = document.getElementById("resultCard");
+        var shared = parseShareHash(location.hash);
+        if (!shared || !shared.mine) {
+          card.innerHTML =
+            '<h2>結果を表示できませんでした</h2>' +
+            '<p class="result-lead">リンクが途中で切れているか、形式が正しくない可能性があります。</p>' +
+            '<a class="finish-btn" href="index.html">模型調色道場で遊ぶ</a>';
+          return;
+        }
+        var j = judge(shared.target, shared.mine);
+        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target, shared.mine);
+        card.innerHTML =
+          '<div class="result-head"><div class="rank">' + j.rank.rank + '</div>' +
+          '<div><div class="r-title">' + j.rank.title + '</div>' +
+          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(j.dE) + '% ／ 難易度 ' + DIFFICULTY_LABELS[shared.difficulty] + '</div></div></div>' +
+          '<div class="swatches">' +
+            '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.target.rgb.join(",") + ')"></div><figcaption><span class="sw-name">見本</span></figcaption></figure>' +
+            '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.mine.rgb.join(",") + ')"></div><figcaption><span class="sw-name">シェアした人の調色</span></figcaption></figure>' +
+          '</div>' +
+          '<a class="finish-btn" href="' + escapeHtml(challengeHref) + '">同じ見本に挑戦する</a>' +
+          '<details class="spoiler"><summary>配合を見る（ネタバレ注意）</summary>' +
+            '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
+            recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, shared.target, j.target.rgb) + '</div>' +
+          '</details>';
+      }
+      renderSharedResult();
+      window.addEventListener("hashchange", renderSharedResult);
+    </script>
+    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6ca87d825a324f268bdc021ebf103838"}'></script><!-- End Cloudflare Web Analytics -->
+  </body>
+</html>

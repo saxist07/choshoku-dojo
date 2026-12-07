@@ -19,311 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
-    <style>
-      :root {
-        --bg: #eceeec;
-        --panel: #ffffff;
-        --panel-2: #f4f5f3;
-        --ink: #1d2126;
-        --sub: #5b646e;
-        --line: #d7dbde;
-        --accent: #0b7285;
-        --accent-ink: #ffffff;
-        --good: #1e7d46;
-        --warn-bg: #fdf2dc;
-        --warn-line: #dfa92e;
-        --warn-ink: #6d4a00;
-        --bad-bg: #fbe7e2;
-        --bad-line: #d96a4e;
-        --bad-ink: #7c2d16;
-        --shadow: 0 1px 3px rgba(20, 24, 28, .10), 0 4px 14px rgba(20, 24, 28, .06);
-        --radius: 14px;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #14171a;
-          --panel: #1f2327;
-          --panel-2: #262b30;
-          --ink: #edf0f2;
-          --sub: #a3adb6;
-          --line: #363e45;
-          --accent: #2fb3c9;
-          --accent-ink: #0b2227;
-          --good: #4cc27e;
-          --warn-bg: #3a2f14;
-          --warn-line: #a97f22;
-          --warn-ink: #f2cd7e;
-          --bad-bg: #3d211a;
-          --bad-line: #a34a33;
-          --bad-ink: #f0a58e;
-          --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
-        }
-      }
-      * { box-sizing: border-box; }
-      html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
-      body { touch-action: manipulation; }
-      button, select, input, a, label, .step, .move, .seg button, .btn, .finish-btn {
-        touch-action: manipulation;
-        -webkit-tap-highlight-color: transparent;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
-        line-height: 1.6;
-      }
-      button, select, input[type="range"] { min-height: 2.5rem; }
-      main {
-        max-width: 880px;
-        margin: 0 auto;
-        padding: 14px 14px 40px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-      .card {
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow);
-        padding: 16px;
-      }
-      h2 {
-        font-size: 1.02rem;
-        font-weight: 900;
-        margin: 0 0 10px;
-        letter-spacing: .02em;
-      }
-      .app-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 4px 2px 0; }
-      .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
-      .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
-      .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-      h2 .h2-sub, h3 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
-
-      /* ---------- 見本 vs 自分の色 ---------- */
-      .swatches {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        position: relative;
-      }
-      figure.sw { margin: 0; }
-      .sw-box {
-        height: 148px;
-        border-radius: 12px;
-        border: 1px solid rgba(0,0,0,.18);
-        box-shadow: inset 0 2px 10px rgba(255,255,255,.25), inset 0 -14px 24px rgba(0,0,0,.12);
-        position: relative;
-        overflow: hidden;
-      }
-      .sw-box.empty {
-        background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 22px 22px !important;
-        box-shadow: none;
-      }
-      @media (prefers-color-scheme: dark) {
-        .sw-box.empty { background: repeating-conic-gradient(#2c3237 0% 25%, #383f45 0% 50%) 0 0 / 22px 22px !important; }
-      }
-      .sw-box .empty-label {
-        position: absolute; inset: 0;
-        display: flex; align-items: center; justify-content: center;
-        font-size: .82rem; font-weight: 700; color: var(--sub);
-        text-align: center; padding: 8px;
-      }
-      figcaption {
-        display: flex; justify-content: space-between; align-items: baseline;
-        margin-top: 7px; gap: 8px;
-      }
-      .sw-name { font-weight: 900; font-size: .95rem; }
-      /* ---------- 一致度 ---------- */
-      .score-body { margin-top: 12px; }
-      .score-main .score-num { font-size: 1.8rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
-      .score-main .score-num small { font-size: 1rem; margin-left: 2px; }
-      .meter {
-        margin-top: 6px; height: 12px; border-radius: 999px;
-        background: var(--panel-2); border: 1px solid var(--line);
-        overflow: hidden;
-      }
-      .meter-fill {
-        height: 100%; width: 0%;
-        background: var(--accent);
-        border-radius: 999px;
-        transition: width .35s ease, background .35s ease;
-      }
-      .de-line { font-size: .85rem; color: var(--sub); margin-top: 10px; font-variant-numeric: tabular-nums; }
-      .de-line strong { color: var(--ink); font-size: 1rem; font-weight: 900; margin: 0 2px; }
-      /* ΔE・一致度の非表示（既定）。ボタンで切り替える */
-      body.score-hidden .score-body { display: none; }
-      .best-line { font-size: .8rem; color: var(--sub); margin-top: 6px; font-variant-numeric: tabular-nums; }
-      .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-      .seg button {
-        border: 0; background: var(--panel-2); color: var(--sub);
-        font: inherit; font-size: .85rem; font-weight: 700;
-        padding: 8px 14px; cursor: pointer; min-height: 2.5rem;
-      }
-      .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-      .btn {
-        font: inherit; font-size: .88rem; font-weight: 700;
-        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
-        border-radius: 999px; padding: 8px 16px; cursor: pointer; min-height: 2.5rem;
-      }
-      .btn:active { transform: translateY(1px); }
-
-      /* ---------- 見本カードをスクロール中も上部に固定 ---------- */
-      .compare-card { position: sticky; top: 8px; z-index: 20; }
-      /* 固定中は小さく表示（is-stuck は JS で付け外し） */
-      .compare-card.is-stuck { padding: 10px 12px; }
-      .compare-card.is-stuck .sw-box { height: 56px; }
-      .compare-card.is-stuck .empty-label { font-size: .7rem; padding: 2px; }
-      .compare-card.is-stuck figcaption { margin-top: 3px; }
-      .compare-card.is-stuck .sw-name { font-size: .78rem; }
-      .compare-card .finish-btn { margin-top: 12px; box-shadow: none; }
-      .compare-card.is-stuck .finish-btn { margin-top: 8px; min-height: 2.5rem; padding: 6px; font-size: .92rem; }
-
-      /* ---------- ガイド ---------- */
-      .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-      .card-head h2 { margin: 0; }
-      .card-head + #paintRows { margin-top: 10px; }
-      #guideBodyWrap { margin-top: 12px; }
-      .guide-lead { font-size: .95rem; margin: 0 0 10px; }
-      .guide-lead strong { font-weight: 900; }
-      .alert {
-        border-radius: 10px; padding: 10px 12px; font-size: .88rem; margin: 0 0 10px;
-        border: 1px solid;
-      }
-      .alert.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
-      .alert.bad { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
-      .alert .alert-title { font-weight: 900; display: block; margin-bottom: 2px; }
-      .dir-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-      .dir-list li {
-        display: flex; gap: 10px; align-items: baseline;
-        background: var(--panel-2); border: 1px solid var(--line);
-        border-radius: 10px; padding: 8px 12px; font-size: .88rem;
-      }
-      .dir-list .dir-key {
-        font-weight: 900; font-size: .76rem; white-space: nowrap;
-        background: var(--panel); border: 1px solid var(--line);
-        border-radius: 6px; padding: 2px 8px; min-width: 52px; text-align: center;
-      }
-      .moves-title { font-weight: 900; font-size: .88rem; margin: 4px 0 8px; }
-      .moves { display: flex; flex-direction: column; gap: 8px; }
-      .move {
-        display: flex; align-items: center; gap: 10px; width: 100%;
-        font: inherit; text-align: left; cursor: pointer;
-        background: var(--panel); color: var(--ink);
-        border: 1px solid var(--accent); border-radius: 10px;
-        padding: 10px 12px; min-height: 3rem;
-      }
-      .move:active { transform: translateY(1px); }
-      .move .dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); flex: none; }
-      .move .move-main { flex: 1; font-weight: 700; font-size: .92rem; }
-      .move .move-main small { display: block; font-weight: 500; color: var(--sub); font-size: .76rem; }
-      .move .move-de { font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--accent); font-weight: 900; white-space: nowrap; }
-      .move .move-apply { font-size: .76rem; font-weight: 900; color: var(--accent); white-space: nowrap; }
-      .guide-empty { color: var(--sub); font-size: .9rem; margin: 0; }
-
-      /* ---------- 塗料 ---------- */
-      .paint {
-        border: 1px solid var(--line); border-radius: 12px;
-        padding: 12px; margin-bottom: 10px; background: var(--panel);
-      }
-      .paint-head { display: flex; align-items: center; gap: 10px; }
-      .chip {
-        width: 42px; height: 42px; border-radius: 10px; flex: none;
-        border: 1px solid rgba(0,0,0,.22);
-        box-shadow: inset 0 2px 6px rgba(255,255,255,.3), inset 0 -8px 12px rgba(0,0,0,.14);
-      }
-      .paint-names { flex: 1; min-width: 0; }
-      .paint-name { font-weight: 900; font-size: 1rem; line-height: 1.3; }
-      .paint-sub { font-size: .72rem; color: var(--sub); line-height: 1.35; }
-      .paint-amt { display: flex; align-items: center; gap: 6px; flex: none; }
-      .step {
-        width: 40px; height: 40px; border-radius: 50%;
-        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
-        font-size: 1.15rem; font-weight: 900; cursor: pointer; line-height: 1;
-        display: flex; align-items: center; justify-content: center; padding: 0;
-      }
-      .step:active { transform: translateY(1px); }
-      .drops { font-weight: 900; font-size: 1.2rem; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
-      .drops-unit { font-size: .74rem; color: var(--sub); }
-      .paint-slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-      .paint-slider-row input[type="range"] {
-        flex: 1; height: 40px; cursor: pointer;
-        -webkit-appearance: none; appearance: none; background: transparent;
-      }
-      .paint-slider-row input[type="range"]::-webkit-slider-runnable-track {
-        height: 6px; border-radius: 3px; background: var(--line);
-      }
-      .paint-slider-row input[type="range"]::-webkit-slider-thumb {
-        -webkit-appearance: none; appearance: none;
-        width: 26px; height: 26px; border-radius: 50%;
-        background: var(--pc, #888); border: 2px solid #fff;
-        box-shadow: 0 1px 4px rgba(0,0,0,.35); margin-top: -10px; cursor: pointer;
-      }
-      .paint-slider-row input[type="range"]::-moz-range-track {
-        height: 6px; border-radius: 3px; background: var(--line);
-      }
-      .paint-slider-row input[type="range"]::-moz-range-thumb {
-        width: 22px; height: 22px; border-radius: 50%;
-        background: var(--pc, #888); border: 2px solid #fff;
-        box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer;
-      }
-      .share { font-size: .8rem; color: var(--sub); min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
-      .mixbar-wrap { margin-top: 4px; }
-      .mixbar {
-        display: flex; height: 18px; border-radius: 6px; overflow: hidden;
-        border: 1px solid var(--line); background: var(--panel-2);
-      }
-      .mixbar div { height: 100%; transition: width .25s ease; }
-      .mixbar-total { font-size: .82rem; color: var(--sub); margin-top: 6px; font-variant-numeric: tabular-nums; }
-
-      /* ---------- 完成・結果 ---------- */
-      .finish-btn {
-        width: 100%; font: inherit; font-size: 1.05rem; font-weight: 900;
-        background: var(--accent); color: var(--accent-ink);
-        border: 0; border-radius: var(--radius); padding: 14px;
-        cursor: pointer; min-height: 3.4rem; box-shadow: var(--shadow);
-      }
-      .finish-btn:active { transform: translateY(1px); }
-      .result { margin-top: 14px; }
-      .result-head { display: flex; align-items: center; gap: 14px; }
-      .share-btn {
-        display: inline-flex; align-items: center; text-decoration: none;
-        background: var(--ink); color: var(--panel); border-color: var(--ink);
-      }
-      .shared-banner { padding: 12px 16px; font-size: .9rem; border-color: var(--accent); }
-      .shared-banner strong { display: block; color: var(--accent); }
-      .rank {
-        font-size: 2.6rem; font-weight: 900; line-height: 1;
-        width: 76px; height: 76px; flex: none;
-        display: flex; align-items: center; justify-content: center;
-        border-radius: 50%; border: 3px solid var(--accent); color: var(--accent);
-        background: var(--panel-2);
-      }
-      .result-head .r-title { font-weight: 900; font-size: 1.05rem; }
-      .result-head .r-sub { font-size: .85rem; color: var(--sub); font-variant-numeric: tabular-nums; }
-      .recipe { margin-top: 14px; }
-      .recipe h3 { font-size: .88rem; font-weight: 900; margin: 0 0 8px; }
-      .recipe-row { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; font-size: .8rem; }
-      .recipe-row .r-name { font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
-      .recipe-row .r-name .dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); flex: none; }
-      .rbar { background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; height: 16px; position: relative; overflow: hidden; }
-      .rbar div { height: 100%; }
-      .rbar span { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: .7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-      .recipe-legend { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 8px; font-size: .72rem; color: var(--sub); margin-bottom: 4px; }
-      .recipe-legend span:nth-child(2), .recipe-legend span:nth-child(3) { text-align: left; }
-
-      /* ---------- 注意書き ---------- */
-      .fineprint { font-size: .76rem; color: var(--sub); margin: 0; padding: 0 4px; }
-      @media (max-width: 520px) {
-        .sw-box { height: 118px; }
-        .recipe-row, .recipe-legend { grid-template-columns: 76px 1fr 1fr; }
-        .paint-sub { font-size: .68rem; }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .meter-fill, .mixbar div { transition: none; }
-      }
-    </style>
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body class="score-hidden">
     <main>
@@ -410,132 +106,9 @@
       <footer class="fineprint">※ このアプリの混色は、実際の顔料に近い減法混色（反射率の幾何平均）で計算し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
     </main>
 
+    <script src="common.js"></script>
     <script>
       "use strict";
-
-      /* ================= 塗料データ（実在の顔料三原色に寄せたチップ色） ================= */
-      var PAINTS = [
-        {
-          id: "C", name: "シアン", css: "#008ed0",
-          sub: "純色シアン相当（フタロシアニン系）",
-          chip: [0, 142, 208]
-        },
-        {
-          id: "M", name: "マゼンタ", css: "#cb0069",
-          sub: "純色マゼンタ相当（キナクリドン系）",
-          chip: [203, 0, 105]
-        },
-        {
-          id: "Y", name: "イエロー", css: "#facd00",
-          sub: "純色イエロー相当",
-          chip: [250, 205, 0]
-        },
-        {
-          id: "W", name: "ホワイト", css: "#f6f6f3",
-          sub: "一般的なホワイト",
-          chip: [246, 246, 243]
-        },
-        {
-          id: "K", name: "ブラック", css: "#1a1a1e",
-          sub: "一般的なブラック",
-          chip: [26, 26, 30]
-        }
-      ];
-      var MAX_DROPS = 40;
-
-      /* ================= 色計算ユーティリティ ================= */
-      function srgbToLinear(v) {
-        v /= 255;
-        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-      }
-      function linearToSrgb(v) {
-        v = Math.max(0, Math.min(1, v));
-        var s = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
-        return Math.round(s * 255);
-      }
-      // 各塗料の反射率（線形RGB、下限を設けて完全な潰れを防ぐ）
-      PAINTS.forEach(function (p) {
-        p.ref = p.chip.map(function (v) { return Math.max(srgbToLinear(v), 0.02); });
-        p.logRef = p.ref.map(function (v) { return Math.log(v); });
-      });
-      function paintById(id) {
-        for (var i = 0; i < PAINTS.length; i++) if (PAINTS[i].id === id) return PAINTS[i];
-        return null;
-      }
-
-      /* 減法混色：反射率の重み付き幾何平均 */
-      function mixRGB(drops) {
-        var total = 0, i;
-        for (i = 0; i < PAINTS.length; i++) total += drops[PAINTS[i].id] || 0;
-        if (total <= 0) return null;
-        var out = [];
-        for (var ch = 0; ch < 3; ch++) {
-          var s = 0;
-          for (i = 0; i < PAINTS.length; i++) {
-            var d = drops[PAINTS[i].id] || 0;
-            if (d > 0) s += d * PAINTS[i].logRef[ch];
-          }
-          out.push(linearToSrgb(Math.exp(s / total)));
-        }
-        return out;
-      }
-
-      function rgbToLab(r, g, b) {
-        var R = srgbToLinear(r), G = srgbToLinear(g), B = srgbToLinear(b);
-        var X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
-        var Y = R * 0.2126 + G * 0.7152 + B * 0.0722;
-        var Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
-        function f(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
-        var fx = f(X), fy = f(Y), fz = f(Z);
-        return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
-      }
-      function chroma(lab) { return Math.hypot(lab.a, lab.b); }
-
-      /* CIEDE2000 色差 */
-      function deltaE00(p, q) {
-        var rad = Math.PI / 180;
-        var C1 = chroma(p), C2 = chroma(q);
-        var Cbar = (C1 + C2) / 2;
-        var Cbar7 = Math.pow(Cbar, 7);
-        var G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + Math.pow(25, 7))));
-        var a1p = p.a * (1 + G), a2p = q.a * (1 + G);
-        var C1p = Math.hypot(a1p, p.b), C2p = Math.hypot(a2p, q.b);
-        function hp(ap, b) {
-          if (ap === 0 && b === 0) return 0;
-          var h = Math.atan2(b, ap) / rad;
-          return h < 0 ? h + 360 : h;
-        }
-        var h1p = hp(a1p, p.b), h2p = hp(a2p, q.b);
-        var dLp = q.L - p.L, dCp = C2p - C1p, dhp = 0;
-        if (C1p * C2p !== 0) {
-          dhp = h2p - h1p;
-          if (dhp > 180) dhp -= 360; else if (dhp < -180) dhp += 360;
-        }
-        var dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(dhp * rad / 2);
-        var Lbarp = (p.L + q.L) / 2, Cbarp = (C1p + C2p) / 2, hbarp;
-        if (C1p * C2p === 0) hbarp = h1p + h2p;
-        else if (Math.abs(h1p - h2p) <= 180) hbarp = (h1p + h2p) / 2;
-        else if (h1p + h2p < 360) hbarp = (h1p + h2p + 360) / 2;
-        else hbarp = (h1p + h2p - 360) / 2;
-        var T = 1 - 0.17 * Math.cos((hbarp - 30) * rad) + 0.24 * Math.cos(2 * hbarp * rad)
-              + 0.32 * Math.cos((3 * hbarp + 6) * rad) - 0.20 * Math.cos((4 * hbarp - 63) * rad);
-        var dTheta = 30 * Math.exp(-Math.pow((hbarp - 275) / 25, 2));
-        var Rc = 2 * Math.sqrt(Math.pow(Cbarp, 7) / (Math.pow(Cbarp, 7) + Math.pow(25, 7)));
-        var Sl = 1 + (0.015 * Math.pow(Lbarp - 50, 2)) / Math.sqrt(20 + Math.pow(Lbarp - 50, 2));
-        var Sc = 1 + 0.045 * Cbarp;
-        var Sh = 1 + 0.015 * Cbarp * T;
-        var Rt = -Math.sin(2 * dTheta * rad) * Rc;
-        var tL = dLp / Sl, tC = dCp / Sc, tH = dHp / Sh;
-        return Math.sqrt(tL * tL + tC * tC + tH * tH + Rt * tC * tH);
-      }
-
-      function toHex(rgb) {
-        return "#" + rgb.map(function (v) {
-          var s = v.toString(16);
-          return s.length < 2 ? "0" + s : s;
-        }).join("").toUpperCase();
-      }
-      function scoreFromDE(dE) { return Math.max(0, Math.min(100, Math.round(100 - dE * 2.6))); }
 
       /* ================= 状態 ================= */
       var state = {
@@ -544,16 +117,6 @@
         target: null,       // { recipe, rgb, lab }
         bestDE: null
       };
-
-      function totalDrops(d) {
-        var t = 0;
-        PAINTS.forEach(function (p) { t += d[p.id] || 0; });
-        return t;
-      }
-      function share(d, id) {
-        var t = totalDrops(d);
-        return t > 0 ? (d[id] || 0) / t : 0;
-      }
 
       /* ================= 見本の生成 ================= */
       function rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
@@ -591,52 +154,6 @@
         }
         return targetFromRecipe({ C: 8, M: 0, Y: 10, W: 4, K: 0 });
       }
-      function targetFromRecipe(recipe) {
-        var rgb = mixRGB(recipe);
-        return { recipe: recipe, rgb: rgb, lab: rgbToLab(rgb[0], rgb[1], rgb[2]) };
-      }
-
-      /* ================= 結果のシェア =================
-         URL のハッシュに「見本の配合・難易度・ΔE」を入れて共有する。
-         例: #v=1&d=normal&t=10.0.5.3.0&e=32 （t は PAINTS の順の滴数、e は ΔE×10）
-         開いた人は同じ見本に挑戦できる。自分の配合（答え）は入れない。 */
-      var SHARE_URL = "https://saxist07.github.io/choshoku-dojo/";
-      var DIFFICULTIES = ["easy", "normal", "hard"];
-      function shareBaseUrl() {
-        // ローカル（file://）で開いているときも公開 URL で共有する
-        return /^https?:$/.test(location.protocol) ? location.origin + location.pathname : SHARE_URL;
-      }
-      function buildShareHash(target, difficulty, dE) {
-        var drops = PAINTS.map(function (p) { return target.recipe[p.id] || 0; });
-        return "#v=1&d=" + difficulty + "&t=" + drops.join(".") + "&e=" + Math.round(dE * 10);
-      }
-      /* 不正な値は null（通常起動）。値は数値として検証し、HTML には埋め込まない */
-      function parseShareHash(hash) {
-        if (!hash || hash.charAt(0) !== "#") return null;
-        var params = new URLSearchParams(hash.slice(1));
-        if (params.get("v") !== "1") return null;
-        var difficulty = params.get("d");
-        if (DIFFICULTIES.indexOf(difficulty) < 0) return null;
-        var parts = (params.get("t") || "").split(".");
-        if (parts.length !== PAINTS.length) return null;
-        var recipe = {};
-        for (var i = 0; i < parts.length; i++) {
-          if (!/^\d{1,2}$/.test(parts[i])) return null;
-          var n = parseInt(parts[i], 10);
-          if (n > MAX_DROPS) return null;
-          recipe[PAINTS[i].id] = n;
-        }
-        if (totalDrops(recipe) === 0) return null;
-        var e = params.get("e");
-        if (!/^\d{1,4}$/.test(e || "")) return null;
-        return { difficulty: difficulty, recipe: recipe, dE: parseInt(e, 10) / 10 };
-      }
-      function shareIntentUrl(rank, dE) {
-        var text = "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場";
-        var url = shareBaseUrl() + buildShareHash(state.target, state.difficulty, dE);
-        return "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
-      }
-
       /* ================= ガイド生成 ================= */
       function simulate(drops, id, delta) {
         var copy = {};
@@ -922,11 +439,6 @@
         bindMoveButtons(body);
       }
       function fmtSigned(v) { return (v > 0 ? "+" : "") + v.toFixed(0); }
-      function escapeHtml(s) {
-        return s.replace(/[&<>"']/g, function (c) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-        });
-      }
       function bindMoveButtons(scope) {
         var btns = scope.querySelectorAll("[data-apply]");
         for (var i = 0; i < btns.length; i++) {
@@ -1054,13 +566,6 @@
       }
 
       /* ================= 判定 ================= */
-      function rankFor(dE) {
-        if (dE <= 2) return { rank: "S", title: "プロ級の調色！", comment: "目視ではほぼ見分けがつかないレベルです。実塗料でもこの精度はなかなか出ません。" };
-        if (dE <= 4) return { rank: "A", title: "ほぼ完璧です", comment: "わずかな差しかありません。ここまで寄せられれば実戦でも十分通用します。" };
-        if (dE <= 7) return { rank: "B", title: "合格ライン", comment: "並べて比べれば少し差が分かりますが、単体では気づきにくい範囲です。" };
-        if (dE <= 12) return { rank: "C", title: "あと一歩", comment: "方向は合っています。ヒントの「足すだけの次の一手」を試すと、作った色のままぐっと近づくはずです。" };
-        return { rank: "D", title: "まだ差があります", comment: "ヒントを確認してください。通常は今の色に足して直せますが、濁りが取り返しがつかない場合は作り直しレシピが出ます。" };
-      }
       function hideResult() {
         document.getElementById("resultPanel").hidden = true;
       }
@@ -1077,19 +582,6 @@
         var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
         var dE = deltaE00(lab, state.target.lab);
         var r = rankFor(dE);
-        // 色は配合の比率で決まるため、滴数ではなく割合で比較する
-        var maxShare = Math.max.apply(null, PAINTS.map(function (p) {
-          return Math.max(share(state.target.recipe, p.id), share(state.drops, p.id));
-        }));
-
-        var rows = "";
-        PAINTS.forEach(function (p) {
-          var mine = state.drops[p.id], ans = state.target.recipe[p.id];
-          var mineShare = share(state.drops, p.id), ansShare = share(state.target.recipe, p.id);
-          rows += '<div class="recipe-row"><span class="r-name"><span class="dot" style="background:' + p.css + '"></span>' + p.name + '</span>' +
-            '<span class="rbar"><div style="width:' + (mineShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(mineShare * 100) + '%・' + mine + '滴</span></span>' +
-            '<span class="rbar"><div style="width:' + (ansShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(ansShare * 100) + '%・' + ans + '滴</span></span></div>';
-        });
 
         panel.hidden = false;
         panel.innerHTML =
@@ -1099,8 +591,15 @@
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
           '<a class="btn share-btn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
           '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
-          '<div class="recipe-legend"><span></span><span>あなたの配合（' + toHex(rgb) + '）</span><span>見本の配合（' + toHex(state.target.rgb) + '）</span></div>' + rows + '</div>';
+          recipeCompareHtml("あなたの配合", state.drops, rgb, state.target.recipe, state.target.rgb) + '</div>';
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      /* X の投稿画面の URL。リンク先はシェアした結果の専用ページ（result.html） */
+      function shareIntentUrl(rank, dE) {
+        var text = "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場";
+        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, state.target.recipe, state.drops);
+        return "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 
       function startTarget(target) {
@@ -1128,11 +627,14 @@
         history.replaceState(null, "", location.pathname + location.search);
         state.difficulty = shared.difficulty;
         updateDifficultyButtons();
-        var r = rankFor(shared.dE);
-        document.getElementById("sharedBannerText").textContent =
-          "シェアした人の結果はランク" + r.rank + "（ΔE " + shared.dE.toFixed(1) + "）。同じ見本に挑戦してみよう！";
+        var text = "同じ見本に挑戦してみよう！";
+        if (shared.mine) {
+          var j = judge(shared.target, shared.mine);
+          text = "シェアした人の結果はランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。" + text;
+        }
+        document.getElementById("sharedBannerText").textContent = text;
         document.getElementById("sharedBanner").hidden = false;
-        startTarget(targetFromRecipe(shared.recipe));
+        startTarget(targetFromRecipe(shared.target));
         return true;
       }
 
