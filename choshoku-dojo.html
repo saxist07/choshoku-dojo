@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>模型塗装の調色練習</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #eceeec;
+        --panel: #ffffff;
+        --panel-2: #f4f5f3;
+        --ink: #1d2126;
+        --sub: #5b646e;
+        --line: #d7dbde;
+        --accent: #0b7285;
+        --accent-ink: #ffffff;
+        --good: #1e7d46;
+        --warn-bg: #fdf2dc;
+        --warn-line: #dfa92e;
+        --warn-ink: #6d4a00;
+        --bad-bg: #fbe7e2;
+        --bad-line: #d96a4e;
+        --bad-ink: #7c2d16;
+        --shadow: 0 1px 3px rgba(20, 24, 28, .10), 0 4px 14px rgba(20, 24, 28, .06);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14171a;
+          --panel: #1f2327;
+          --panel-2: #262b30;
+          --ink: #edf0f2;
+          --sub: #a3adb6;
+          --line: #363e45;
+          --accent: #2fb3c9;
+          --accent-ink: #0b2227;
+          --good: #4cc27e;
+          --warn-bg: #3a2f14;
+          --warn-line: #a97f22;
+          --warn-ink: #f2cd7e;
+          --bad-bg: #3d211a;
+          --bad-line: #a34a33;
+          --bad-ink: #f0a58e;
+          --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+      body { touch-action: manipulation; }
+      button, select, input, a, label, .step, .move, .seg button, .btn, .finish-btn {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+        line-height: 1.6;
+      }
+      button, select, input[type="range"] { min-height: 2.5rem; }
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 14px 14px 40px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 16px;
+      }
+      h2 {
+        font-size: 1.02rem;
+        font-weight: 900;
+        margin: 0 0 10px;
+        letter-spacing: .02em;
+      }
+      h2 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
+
+      /* ---------- 見本 vs 自分の色 ---------- */
+      .swatches {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        position: relative;
+      }
+      figure.sw { margin: 0; }
+      .sw-box {
+        height: 148px;
+        border-radius: 12px;
+        border: 1px solid rgba(0,0,0,.18);
+        box-shadow: inset 0 2px 10px rgba(255,255,255,.25), inset 0 -14px 24px rgba(0,0,0,.12);
+        position: relative;
+        overflow: hidden;
+      }
+      .sw-box.empty {
+        background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 22px 22px !important;
+        box-shadow: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        .sw-box.empty { background: repeating-conic-gradient(#2c3237 0% 25%, #383f45 0% 50%) 0 0 / 22px 22px !important; }
+      }
+      .sw-box .empty-label {
+        position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        font-size: .82rem; font-weight: 700; color: var(--sub);
+        text-align: center; padding: 8px;
+      }
+      figcaption {
+        display: flex; justify-content: space-between; align-items: baseline;
+        margin-top: 7px; gap: 8px;
+      }
+      .sw-name { font-weight: 900; font-size: .95rem; }
+      .sw-hex { font-size: .78rem; color: var(--sub); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+      .vs-badge {
+        position: absolute;
+        left: 50%; top: 62px;
+        transform: translate(-50%, -50%);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        box-shadow: var(--shadow);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-weight: 900;
+        font-size: .9rem;
+        white-space: nowrap;
+        z-index: 2;
+      }
+      .vs-badge small { font-weight: 500; color: var(--sub); font-size: .72rem; margin-right: 4px; }
+      .meter-row {
+        display: flex; align-items: center; gap: 12px; margin-top: 14px;
+      }
+      .meter {
+        flex: 1; height: 12px; border-radius: 999px;
+        background: var(--panel-2); border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .meter-fill {
+        height: 100%; width: 0%;
+        background: var(--accent);
+        border-radius: 999px;
+        transition: width .35s ease, background .35s ease;
+      }
+      .score { font-weight: 900; font-size: 1.15rem; min-width: 86px; text-align: right; font-variant-numeric: tabular-nums; }
+      .score small { font-size: .72rem; font-weight: 500; color: var(--sub); display: block; line-height: 1.2; }
+      .best-line { font-size: .8rem; color: var(--sub); margin-top: 6px; font-variant-numeric: tabular-nums; }
+      .toolbar {
+        display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center;
+      }
+      .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+      .seg button {
+        border: 0; background: var(--panel-2); color: var(--sub);
+        font: inherit; font-size: .85rem; font-weight: 700;
+        padding: 8px 14px; cursor: pointer; min-height: 2.5rem;
+      }
+      .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+      .btn {
+        font: inherit; font-size: .88rem; font-weight: 700;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        border-radius: 999px; padding: 8px 16px; cursor: pointer; min-height: 2.5rem;
+      }
+      .btn:active { transform: translateY(1px); }
+      .toolbar .spacer { flex: 1; }
+
+      /* ---------- スティッキープレビュー ---------- */
+      .sticky-bar {
+        position: sticky; top: 8px; z-index: 20;
+        display: flex; align-items: center; gap: 8px;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 12px; box-shadow: var(--shadow);
+        padding: 8px 12px;
+      }
+      .sb-label { font-size: .72rem; font-weight: 700; color: var(--sub); white-space: nowrap; }
+      .sb-sw {
+        flex: 1; height: 34px; min-width: 0;
+        border-radius: 8px; border: 1px solid rgba(0,0,0,.18);
+        box-shadow: inset 0 2px 6px rgba(255,255,255,.25), inset 0 -8px 12px rgba(0,0,0,.10);
+      }
+      .sb-sw.empty {
+        background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 16px 16px;
+        box-shadow: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        .sb-sw.empty { background: repeating-conic-gradient(#2c3237 0% 25%, #383f45 0% 50%) 0 0 / 16px 16px; }
+      }
+      .sb-de, .sb-score { font-size: .78rem; color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .sb-de strong, .sb-score strong { color: var(--ink); font-size: .95rem; font-weight: 900; }
+      @media (max-width: 520px) {
+        .sb-score { display: none; }
+      }
+
+      /* ---------- ガイド ---------- */
+      .guide-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .guide-head h2 { margin: 0; }
+      #guideBodyWrap { margin-top: 12px; }
+      .guide-lead { font-size: .95rem; margin: 0 0 10px; }
+      .guide-lead strong { font-weight: 900; }
+      .alert {
+        border-radius: 10px; padding: 10px 12px; font-size: .88rem; margin: 0 0 10px;
+        border: 1px solid;
+      }
+      .alert.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+      .alert.bad { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+      .alert .alert-title { font-weight: 900; display: block; margin-bottom: 2px; }
+      .dir-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .dir-list li {
+        display: flex; gap: 10px; align-items: baseline;
+        background: var(--panel-2); border: 1px solid var(--line);
+        border-radius: 10px; padding: 8px 12px; font-size: .88rem;
+      }
+      .dir-list .dir-key {
+        font-weight: 900; font-size: .76rem; white-space: nowrap;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 6px; padding: 2px 8px; min-width: 52px; text-align: center;
+      }
+      .moves-title { font-weight: 900; font-size: .88rem; margin: 4px 0 8px; }
+      .moves { display: flex; flex-direction: column; gap: 8px; }
+      .move {
+        display: flex; align-items: center; gap: 10px; width: 100%;
+        font: inherit; text-align: left; cursor: pointer;
+        background: var(--panel); color: var(--ink);
+        border: 1px solid var(--accent); border-radius: 10px;
+        padding: 10px 12px; min-height: 3rem;
+      }
+      .move:active { transform: translateY(1px); }
+      .move .dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); flex: none; }
+      .move .move-main { flex: 1; font-weight: 700; font-size: .92rem; }
+      .move .move-main small { display: block; font-weight: 500; color: var(--sub); font-size: .76rem; }
+      .move .move-de { font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--accent); font-weight: 900; white-space: nowrap; }
+      .move .move-apply { font-size: .76rem; font-weight: 900; color: var(--accent); white-space: nowrap; }
+      .guide-empty { color: var(--sub); font-size: .9rem; margin: 0; }
+
+      /* ---------- 塗料 ---------- */
+      .paint {
+        border: 1px solid var(--line); border-radius: 12px;
+        padding: 12px; margin-bottom: 10px; background: var(--panel);
+      }
+      .paint-head { display: flex; align-items: center; gap: 10px; }
+      .chip {
+        width: 42px; height: 42px; border-radius: 10px; flex: none;
+        border: 1px solid rgba(0,0,0,.22);
+        box-shadow: inset 0 2px 6px rgba(255,255,255,.3), inset 0 -8px 12px rgba(0,0,0,.14);
+      }
+      .paint-names { flex: 1; min-width: 0; }
+      .paint-name { font-weight: 900; font-size: 1rem; line-height: 1.3; }
+      .paint-sub { font-size: .72rem; color: var(--sub); line-height: 1.35; }
+      .paint-amt { display: flex; align-items: center; gap: 6px; flex: none; }
+      .step {
+        width: 40px; height: 40px; border-radius: 50%;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        font-size: 1.15rem; font-weight: 900; cursor: pointer; line-height: 1;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+      }
+      .step:active { transform: translateY(1px); }
+      .drops { font-weight: 900; font-size: 1.2rem; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+      .drops-unit { font-size: .74rem; color: var(--sub); }
+      .paint-slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+      .paint-slider-row input[type="range"] {
+        flex: 1; height: 40px; cursor: pointer;
+        -webkit-appearance: none; appearance: none; background: transparent;
+      }
+      .paint-slider-row input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px; border-radius: 3px; background: var(--line);
+      }
+      .paint-slider-row input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; appearance: none;
+        width: 26px; height: 26px; border-radius: 50%;
+        background: var(--pc, #888); border: 2px solid #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.35); margin-top: -10px; cursor: pointer;
+      }
+      .paint-slider-row input[type="range"]::-moz-range-track {
+        height: 6px; border-radius: 3px; background: var(--line);
+      }
+      .paint-slider-row input[type="range"]::-moz-range-thumb {
+        width: 22px; height: 22px; border-radius: 50%;
+        background: var(--pc, #888); border: 2px solid #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer;
+      }
+      .share { font-size: .8rem; color: var(--sub); min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+      .paint-note { font-size: .78rem; color: var(--sub); margin-top: 2px; }
+      .mixbar-wrap { margin-top: 4px; }
+      .mixbar {
+        display: flex; height: 18px; border-radius: 6px; overflow: hidden;
+        border: 1px solid var(--line); background: var(--panel-2);
+      }
+      .mixbar div { height: 100%; transition: width .25s ease; }
+      .mixbar-total { font-size: .82rem; color: var(--sub); margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+      /* ---------- 完成・結果 ---------- */
+      .finish-btn {
+        width: 100%; font: inherit; font-size: 1.05rem; font-weight: 900;
+        background: var(--accent); color: var(--accent-ink);
+        border: 0; border-radius: var(--radius); padding: 14px;
+        cursor: pointer; min-height: 3.4rem; box-shadow: var(--shadow);
+      }
+      .finish-btn:active { transform: translateY(1px); }
+      .result { margin-top: 14px; }
+      .result-head { display: flex; align-items: center; gap: 14px; }
+      .rank {
+        font-size: 2.6rem; font-weight: 900; line-height: 1;
+        width: 76px; height: 76px; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 50%; border: 3px solid var(--accent); color: var(--accent);
+        background: var(--panel-2);
+      }
+      .result-head .r-title { font-weight: 900; font-size: 1.05rem; }
+      .result-head .r-sub { font-size: .85rem; color: var(--sub); font-variant-numeric: tabular-nums; }
+      .recipe { margin-top: 14px; }
+      .recipe h3 { font-size: .88rem; font-weight: 900; margin: 0 0 8px; }
+      .recipe-row { display: grid; grid-template-columns: 74px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; font-size: .8rem; }
+      .recipe-row .r-name { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+      .recipe-row .r-name .dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); flex: none; }
+      .rbar { background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; height: 16px; position: relative; overflow: hidden; }
+      .rbar div { height: 100%; }
+      .rbar span { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: .7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .recipe-legend { display: grid; grid-template-columns: 74px 1fr 1fr; gap: 8px; font-size: .72rem; color: var(--sub); margin-bottom: 4px; }
+      .recipe-legend span:nth-child(2), .recipe-legend span:nth-child(3) { text-align: left; }
+      .result-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .result-btns .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      /* ---------- メモ ---------- */
+      .notes-list { margin: 0; padding-left: 1.15em; font-size: .88rem; }
+      .notes-list li { margin-bottom: 6px; }
+      .notes-list li:last-child { margin-bottom: 0; }
+      .fineprint { font-size: .76rem; color: var(--sub); margin-top: 10px; }
+      @media (max-width: 520px) {
+        .sw-box { height: 118px; }
+        .vs-badge { top: 47px; font-size: .82rem; padding: 5px 11px; }
+        .recipe-row, .recipe-legend { grid-template-columns: 62px 1fr 1fr; }
+        .paint-sub { font-size: .68rem; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .meter-fill, .mixbar div { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- 見本と比較 -->
+      <section class="card" aria-label="見本との比較">
+        <div class="swatches">
+          <figure class="sw">
+            <div class="sw-box" id="targetBox"></div>
+            <figcaption>
+              <span class="sw-name">見本</span>
+              <span class="sw-hex" id="targetHex"></span>
+            </figcaption>
+          </figure>
+          <figure class="sw">
+            <div class="sw-box empty" id="mineBox"><span class="empty-label" id="mineEmpty">まだ何も<br />混ぜていません</span></div>
+            <figcaption>
+              <span class="sw-name">あなたの調色</span>
+              <span class="sw-hex" id="mineHex">—</span>
+            </figcaption>
+          </figure>
+          <div class="vs-badge"><small>色差 ΔE</small><span id="deVal">—</span></div>
+        </div>
+        <div class="meter-row">
+          <div class="meter" role="img" aria-label="一致度のメーター"><div class="meter-fill" id="meterFill"></div></div>
+          <div class="score"><span id="scoreVal">0</span>%<small>一致度</small></div>
+        </div>
+        <div class="best-line" id="bestLine">この見本でのベスト： まだ記録なし</div>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="難易度">
+            <button type="button" data-diff="easy">かんたん</button>
+            <button type="button" data-diff="normal" aria-pressed="true">ふつう</button>
+            <button type="button" data-diff="hard">むずかしい</button>
+          </div>
+          <span class="spacer"></span>
+          <button type="button" class="btn" id="newTargetBtn">見本を変える</button>
+          <button type="button" class="btn" id="resetBtn">配合リセット</button>
+        </div>
+      </section>
+
+      <!-- スティッキープレビュー：スクロールしても今の色が常に見える -->
+      <div class="sticky-bar" aria-label="見本と現在の調色">
+        <span class="sb-label">見本</span>
+        <span class="sb-sw" id="sbTarget"></span>
+        <span class="sb-label">あなた</span>
+        <span class="sb-sw empty" id="sbMine"></span>
+        <span class="sb-de">ΔE <strong id="sbDe">—</strong></span>
+        <span class="sb-score"><strong id="sbScore">0</strong>% 一致</span>
+      </div>
+
+      <!-- 塗料パレット -->
+      <section class="card" aria-label="塗料パレット">
+        <h2>塗料パレット<span class="h2-sub">滴数で配合します</span></h2>
+        <div id="paintRows"></div>
+        <div class="mixbar-wrap">
+          <div class="mixbar" id="mixbar"></div>
+          <div class="mixbar-total" id="mixTotal">合計 0 滴</div>
+        </div>
+      </section>
+
+      <!-- 近づけるためのガイド（ヒント：既定では非表示） -->
+      <section class="card" aria-label="近づけるためのガイド">
+        <div class="guide-head">
+          <h2>近づけるには<span class="h2-sub">ずれた理由と、足して直す次の一手</span></h2>
+          <button type="button" class="btn" id="guideToggle" aria-expanded="false" aria-controls="guideBodyWrap">ヒントを見る</button>
+        </div>
+        <div id="guideBodyWrap" hidden>
+          <div id="guideBody"></div>
+        </div>
+      </section>
+
+      <!-- 完成・判定 -->
+      <section aria-label="完成と判定">
+        <button type="button" class="finish-btn" id="finishBtn">これで完成（判定する）</button>
+        <div class="card result" id="resultPanel" hidden></div>
+      </section>
+
+      <!-- 実塗料メモ -->
+      <section class="card" aria-label="実塗料についてのメモ">
+        <h2>実塗料メモ<span class="h2-sub">混色の癖はメーカーの注意書きどおり</span></h2>
+        <ul class="notes-list">
+          <li><strong>三原色は3色そろうと強く濁ります。</strong>シアン＋マゼンタ＋イエローを全部入れると、色が死んで灰色っぽくなります。2色混色までで色を作るのが基本です。</li>
+          <li><strong>2原色を含む色に残りの1原色を足すのも濁りの元。</strong>緑（シアン＋イエロー）にマゼンタを足す、といった混ぜ方は慎重に。</li>
+          <li><strong>白を混ぜても鮮やかさは上がりません。</strong>白は明るくする代わりに彩度を下げ、パステル方向に寄せます。「鮮やかにしたいのに白を足す」は逆効果です。</li>
+          <li><strong>黒は少量でも強く効きます。</strong>暗くなるだけでなく彩度を奪ってくすませます。暗くしたいだけなら、黒ではなく補色（反対色）の原色を少し足す方が色が濁りにくいです。</li>
+          <li>このアプリの混色は、実際の顔料に近い<strong>減法混色</strong>（反射率の幾何平均）で計算し、見本との差は知覚的に均等な <strong>Lab 色空間の ΔE（CIEDE2000）</strong>で判定しています。</li>
+        </ul>
+        <p class="fineprint">使用塗料の想定：ガイアノーツ「純色シリーズ」（033 純色シアン／034 純色マゼンタ／035 純色イエロー）、GSIクレオス「色ノ源」（CR1 シアン／CR2 マゼンタ／CR3 イエロー）相当の顔料三原色。シアンはフタロシアニン系のやや緑寄りの青、マゼンタはキナクリドン系の青みのある赤、イエローは鮮やかな中黄です。</p>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+
+      /* ================= 塗料データ（実在の顔料三原色に寄せたチップ色） ================= */
+      var PAINTS = [
+        {
+          id: "C", name: "シアン", css: "#008ed0",
+          sub: "ガイア純色シアン 033／クレオス色ノ源 CR1 相当",
+          chip: [0, 142, 208],
+          note: "フタロシアニン系。やや緑寄りの青。イエローと混ぜると緑、マゼンタと混ぜると青になります。"
+        },
+        {
+          id: "M", name: "マゼンタ", css: "#cb0069",
+          sub: "ガイア純色マゼンタ 034／クレオス色ノ源 CR2 相当",
+          chip: [203, 0, 105],
+          note: "キナクリドン系。青みのあるピンク〜赤。イエローと混ぜると赤〜橙になります。"
+        },
+        {
+          id: "Y", name: "イエロー", css: "#facd00",
+          sub: "ガイア純色イエロー 035／クレオス色ノ源 CR3 相当",
+          chip: [250, 205, 0],
+          note: "鮮やかな中黄。色を黄み・暖かみ方向へ寄せます。"
+        },
+        {
+          id: "W", name: "ホワイト", css: "#f6f6f3",
+          sub: "チタニウムホワイト系",
+          chip: [246, 246, 243],
+          note: "明るくなりますが彩度は下がり、パステル化します。白で鮮やかにはなりません。"
+        },
+        {
+          id: "K", name: "ブラック", css: "#1a1a1e",
+          sub: "カーボンブラック系",
+          chip: [26, 26, 30],
+          note: "少量でも強く暗くし、彩度を奪ってくすませます。入れすぎ注意。"
+        }
+      ];
+      var MAX_DROPS = 40;
+
+      /* ================= 色計算ユーティリティ ================= */
+      function srgbToLinear(v) {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      }
+      function linearToSrgb(v) {
+        v = Math.max(0, Math.min(1, v));
+        var s = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+        return Math.round(s * 255);
+      }
+      // 各塗料の反射率（線形RGB、下限を設けて完全な潰れを防ぐ）
+      PAINTS.forEach(function (p) {
+        p.ref = p.chip.map(function (v) { return Math.max(srgbToLinear(v), 0.02); });
+        p.logRef = p.ref.map(function (v) { return Math.log(v); });
+      });
+      function paintById(id) {
+        for (var i = 0; i < PAINTS.length; i++) if (PAINTS[i].id === id) return PAINTS[i];
+        return null;
+      }
+
+      /* 減法混色：反射率の重み付き幾何平均 */
+      function mixRGB(drops) {
+        var total = 0, i;
+        for (i = 0; i < PAINTS.length; i++) total += drops[PAINTS[i].id] || 0;
+        if (total <= 0) return null;
+        var out = [];
+        for (var ch = 0; ch < 3; ch++) {
+          var s = 0;
+          for (i = 0; i < PAINTS.length; i++) {
+            var d = drops[PAINTS[i].id] || 0;
+            if (d > 0) s += d * PAINTS[i].logRef[ch];
+          }
+          out.push(linearToSrgb(Math.exp(s / total)));
+        }
+        return out;
+      }
+
+      function rgbToLab(r, g, b) {
+        var R = srgbToLinear(r), G = srgbToLinear(g), B = srgbToLinear(b);
+        var X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+        var Y = R * 0.2126 + G * 0.7152 + B * 0.0722;
+        var Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+        function f(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+        var fx = f(X), fy = f(Y), fz = f(Z);
+        return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+      }
+      function chroma(lab) { return Math.hypot(lab.a, lab.b); }
+
+      /* CIEDE2000 色差 */
+      function deltaE00(p, q) {
+        var rad = Math.PI / 180;
+        var C1 = chroma(p), C2 = chroma(q);
+        var Cbar = (C1 + C2) / 2;
+        var Cbar7 = Math.pow(Cbar, 7);
+        var G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + Math.pow(25, 7))));
+        var a1p = p.a * (1 + G), a2p = q.a * (1 + G);
+        var C1p = Math.hypot(a1p, p.b), C2p = Math.hypot(a2p, q.b);
+        function hp(ap, b) {
+          if (ap === 0 && b === 0) return 0;
+          var h = Math.atan2(b, ap) / rad;
+          return h < 0 ? h + 360 : h;
+        }
+        var h1p = hp(a1p, p.b), h2p = hp(a2p, q.b);
+        var dLp = q.L - p.L, dCp = C2p - C1p, dhp = 0;
+        if (C1p * C2p !== 0) {
+          dhp = h2p - h1p;
+          if (dhp > 180) dhp -= 360; else if (dhp < -180) dhp += 360;
+        }
+        var dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(dhp * rad / 2);
+        var Lbarp = (p.L + q.L) / 2, Cbarp = (C1p + C2p) / 2, hbarp;
+        if (C1p * C2p === 0) hbarp = h1p + h2p;
+        else if (Math.abs(h1p - h2p) <= 180) hbarp = (h1p + h2p) / 2;
+        else if (h1p + h2p < 360) hbarp = (h1p + h2p + 360) / 2;
+        else hbarp = (h1p + h2p - 360) / 2;
+        var T = 1 - 0.17 * Math.cos((hbarp - 30) * rad) + 0.24 * Math.cos(2 * hbarp * rad)
+              + 0.32 * Math.cos((3 * hbarp + 6) * rad) - 0.20 * Math.cos((4 * hbarp - 63) * rad);
+        var dTheta = 30 * Math.exp(-Math.pow((hbarp - 275) / 25, 2));
+        var Rc = 2 * Math.sqrt(Math.pow(Cbarp, 7) / (Math.pow(Cbarp, 7) + Math.pow(25, 7)));
+        var Sl = 1 + (0.015 * Math.pow(Lbarp - 50, 2)) / Math.sqrt(20 + Math.pow(Lbarp - 50, 2));
+        var Sc = 1 + 0.045 * Cbarp;
+        var Sh = 1 + 0.015 * Cbarp * T;
+        var Rt = -Math.sin(2 * dTheta * rad) * Rc;
+        var tL = dLp / Sl, tC = dCp / Sc, tH = dHp / Sh;
+        return Math.sqrt(tL * tL + tC * tC + tH * tH + Rt * tC * tH);
+      }
+
+      function toHex(rgb) {
+        return "#" + rgb.map(function (v) {
+          var s = v.toString(16);
+          return s.length < 2 ? "0" + s : s;
+        }).join("").toUpperCase();
+      }
+      function scoreFromDE(dE) { return Math.max(0, Math.min(100, Math.round(100 - dE * 2.6))); }
+
+      /* ================= 状態 ================= */
+      var state = {
+        difficulty: "normal",
+        drops: { C: 0, M: 0, Y: 0, W: 0, K: 0 },
+        target: null,       // { recipe, rgb, lab }
+        bestDE: null
+      };
+
+      function totalDrops(d) {
+        var t = 0;
+        PAINTS.forEach(function (p) { t += d[p.id] || 0; });
+        return t;
+      }
+      function share(d, id) {
+        var t = totalDrops(d);
+        return t > 0 ? (d[id] || 0) / t : 0;
+      }
+
+      /* ================= 見本の生成 ================= */
+      function rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+      function pickN(arr, n) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+        }
+        return a.slice(0, n);
+      }
+      function genTarget() {
+        for (var attempt = 0; attempt < 80; attempt++) {
+          var recipe = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+          var primaries = ["C", "M", "Y"];
+          if (state.difficulty === "easy") {
+            pickN(primaries, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
+            if (Math.random() < 0.45) recipe.W = rnd(4, 14);
+          } else if (state.difficulty === "normal") {
+            pickN(primaries, rnd(2, 3)).forEach(function (id) { recipe[id] = rnd(5, 18); });
+            if (Math.random() < 0.55) recipe.W = rnd(3, 13);
+            if (Math.random() < 0.25) recipe.K = rnd(1, 3);
+          } else {
+            pickN(primaries, rnd(2, 3)).forEach(function (id) { recipe[id] = rnd(4, 17); });
+            if (Math.random() < 0.7) recipe.W = rnd(3, 12);
+            if (Math.random() < 0.55) recipe.K = rnd(1, 5);
+          }
+          var rgb = mixRGB(recipe);
+          var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+          if (lab.L < 16 || lab.L > 92) continue;
+          if (chroma(lab) > 88) continue;
+          // 単色チップそのものは避ける（少しは混色になるように）
+          if (totalDrops(recipe) < 6) continue;
+          return { recipe: recipe, rgb: rgb, lab: lab };
+        }
+        var fallback = { C: 8, M: 0, Y: 10, W: 4, K: 0 };
+        var frgb = mixRGB(fallback);
+        return { recipe: fallback, rgb: frgb, lab: rgbToLab(frgb[0], frgb[1], frgb[2]) };
+      }
+
+      /* ================= ガイド生成 ================= */
+      function simulate(drops, id, delta) {
+        var copy = {};
+        PAINTS.forEach(function (p) { copy[p.id] = drops[p.id] || 0; });
+        copy[id] = Math.max(0, Math.min(MAX_DROPS, copy[id] + delta));
+        var rgb = mixRGB(copy);
+        if (!rgb) return null;
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        return { drops: copy, rgb: rgb, lab: lab, dE: deltaE00(lab, state.target.lab) };
+      }
+
+      /* 足すだけの一手を探す（減らす手は作り直しになるので通常は出さない） */
+      function bestAddMoves(drops, curDE) {
+        var total = totalDrops(drops);
+        var baseStep = Math.max(2, Math.round(total * 0.12));
+        var candidates = [2, baseStep, baseStep * 2, Math.max(4, Math.round(total * 0.3))];
+        // 重複除去
+        var seen = {}, steps = [];
+        candidates.forEach(function (s) {
+          s = Math.max(1, Math.min(20, s));
+          if (!seen[s]) { seen[s] = true; steps.push(s); }
+        });
+        var moves = [];
+        PAINTS.forEach(function (p) {
+          var bestForPaint = null;
+          steps.forEach(function (step) {
+            if ((drops[p.id] || 0) + step > MAX_DROPS) return;
+            var add = simulate(drops, p.id, step);
+            if (!add) return;
+            var gain = curDE - add.dE;
+            if (!bestForPaint || gain > bestForPaint.gain) {
+              bestForPaint = { paint: p, delta: step, dE: add.dE, gain: gain };
+            }
+          });
+          if (bestForPaint) moves.push(bestForPaint);
+        });
+        moves.sort(function (a, b) { return b.gain - a.gain; });
+        return moves.filter(function (m) { return m.gain > 0.25; }).slice(0, 3);
+      }
+
+      /* 取り返しがつかないときの、作り直し用レシピ（減らす前提）を作る */
+      function buildRebuildRecipe(drops, lab, tLab) {
+        var recipe = {};
+        PAINTS.forEach(function (p) { recipe[p.id] = drops[p.id] || 0; });
+        var reasons = [];
+        var total = totalDrops(drops);
+        if (total === 0) return { recipe: recipe, reasons: reasons };
+        var kShare0 = share(drops, "K");
+        var wShare0 = share(drops, "W");
+        var dC0 = chroma(tLab) - chroma(lab);
+
+        if (kShare0 >= 0.08 && recipe.K > 1) {
+          var newK = Math.max(0, Math.min(1, Math.floor(recipe.K * 0.25)));
+          if (newK < recipe.K) {
+            reasons.push("ブラック " + recipe.K + "滴 → " + newK + "滴（黒は少量で十分くすみます）");
+            recipe.K = newK;
+          }
+        }
+        if (wShare0 >= 0.35 && recipe.W > 2) {
+          var newW = Math.max(2, Math.floor(recipe.W * 0.45));
+          if (newW < recipe.W) {
+            reasons.push("ホワイト " + recipe.W + "滴 → " + newW + "滴（白の入れすぎは彩度を落とします）");
+            recipe.W = newW;
+          }
+        }
+        var prim = ["C", "M", "Y"].filter(function (id) { return (drops[id] || 0) > 0; });
+        if (prim.length === 3 && dC0 > 3) {
+          // 配合量が一番少ない原色は主役ではないのに濁りだけ加えやすいので、それを抜く
+          var minId = prim[0];
+          prim.forEach(function (id) { if ((drops[id] || 0) < (drops[minId] || 0)) minId = id; });
+          var minPaint = paintById(minId);
+          if (recipe[minId] > 0) {
+            reasons.push(minPaint.name + " " + recipe[minId] + "滴 → 0滴（三原色が3色そろうと強く濁るため、主役でない1色を抜く）");
+            recipe[minId] = 0;
+          }
+        }
+        if (!reasons.length) {
+          // 汎用：全体を少し薄く作り直すのではなく、問題になりやすい黒・白を控えめに
+          if (recipe.K > 0) { reasons.push("ブラック " + recipe.K + "滴 → " + Math.max(0, recipe.K - 2) + "滴"); recipe.K = Math.max(0, recipe.K - 2); }
+        }
+        var rgb2 = mixRGB(recipe);
+        var dE2 = null;
+        if (rgb2) dE2 = deltaE00(rgbToLab(rgb2[0], rgb2[1], rgb2[2]), tLab);
+        return { recipe: recipe, reasons: reasons, dE: dE2 };
+      }
+
+      function buildGuide() {
+        var body = document.getElementById("guideBody");
+        var total = totalDrops(state.drops);
+
+        if (total === 0) {
+          // 最初の一手：単色で始めた場合の ΔE が一番小さい原色をすすめる
+          var best = null;
+          PAINTS.forEach(function (p) {
+            var trial = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+            trial[p.id] = 15;
+            var rgb = mixRGB(trial);
+            var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), state.target.lab);
+            if (!best || dE < best.dE) best = { paint: p, dE: dE };
+          });
+          body.innerHTML =
+            '<p class="guide-lead">まずは見本に一番近い原色から始めるのがコツです。この見本なら <strong>' +
+            escapeHtml(best.paint.name) + '</strong> から入るのが近道です。</p>' +
+            '<div class="moves"><button type="button" class="move" data-apply="' + best.paint.id + ':15">' +
+            '<span class="dot" style="background:' + best.paint.css + '"></span>' +
+            '<span class="move-main">' + escapeHtml(best.paint.name) + ' を 15 滴入れてみる<small>起点づくりにおすすめの一手</small></span>' +
+            '<span class="move-apply">この一手を実行</span></button></div>';
+          bindMoveButtons(body);
+          return;
+        }
+
+        var rgb = mixRGB(state.drops);
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        var tLab = state.target.lab;
+        var curDE = deltaE00(lab, tLab);
+        var dL = tLab.L - lab.L;
+        var dC = chroma(tLab) - chroma(lab);
+        var da = tLab.a - lab.a;
+        var db = tLab.b - lab.b;
+
+        var html = "";
+
+        if (curDE <= 1.5) {
+          html += '<p class="guide-lead"><strong>ほぼ一致しています！</strong> ΔE ' + curDE.toFixed(1) +
+            ' は目視ではほぼ見分けがつかないレベルです。「これで完成」を押しましょう。</p>';
+          body.innerHTML = html;
+          return;
+        }
+
+        /* ---- 取り返し判定：足すだけでは直せるか？ ---- */
+        var kShare = share(state.drops, "K");
+        var wShare = share(state.drops, "W");
+        var cShare = share(state.drops, "C"), mShare = share(state.drops, "M"), yShare = share(state.drops, "Y");
+        var addMoves = bestAddMoves(state.drops, curDE);
+        var bestAddGain = addMoves.length ? addMoves[0].gain : 0;
+        var blackSevere = (kShare >= 0.22 && curDE > 6) || (kShare >= 0.12 && dC > 6 && curDE > 6);
+        var tripleSevere = cShare >= 0.10 && mShare >= 0.10 && yShare >= 0.10 && dC > 8 && curDE > 9;
+        var whiteSevere = wShare >= 0.52 && dC > 6 && curDE > 9;
+        var chromaCollapsed = dC > 14 && curDE > 11;
+        var stuck = curDE > 9 && bestAddGain < 0.6 && (kShare >= 0.08 || (cShare > 0 && mShare > 0 && yShare > 0) || wShare >= 0.35);
+        var irrecoverable = blackSevere || tripleSevere || whiteSevere || chromaCollapsed || stuck;
+
+        /* ---- 方向の分析（Lab差分から） ---- */
+        var summary = [];
+        if (dL > 3) summary.push("全体に暗すぎます");
+        else if (dL < -3) summary.push("全体に明るすぎます");
+        if (dC > 4) summary.push("鮮やかさが足りず、くすんでいます");
+        else if (dC < -4) summary.push("鮮やかすぎて派手です");
+        if (da > 4) summary.push("赤みが足りません");
+        else if (da < -4) summary.push("赤みが強すぎます");
+        if (db > 4) summary.push("黄みが足りません");
+        else if (db < -4) summary.push("黄みが強すぎます（青寄り）");
+        var summaryHtml = "";
+        if (summary.length) {
+          summaryHtml = '<p class="guide-lead">今の色は、' + summary.join("。") + '。</p>';
+        } else {
+          summaryHtml = '<p class="guide-lead">方向は合っています。あとは足しながら微調整して ΔE ' + curDE.toFixed(1) + ' を詰めていきましょう。</p>';
+        }
+
+        /* ===== 取り返しがつかない場合：作り直し前提の減らすレシピ ===== */
+        if (irrecoverable) {
+          var rebuild = buildRebuildRecipe(state.drops, lab, tLab);
+          var cause = "濁りが強すぎます";
+          if (blackSevere) cause = "黒が多すぎて、色が死んでいます（配合の " + Math.round(kShare * 100) + "%が黒）";
+          else if (tripleSevere) cause = "三原色が3色そろって、強く濁っています";
+          else if (whiteSevere) cause = "白が多すぎて、色が洗い流されたように薄くなっています（配合の " + Math.round(wShare * 100) + "%が白）";
+          else if (chromaCollapsed) cause = "彩度が大きく落ちて、濁りが強すぎます";
+          html += '<div class="alert bad"><span class="alert-title">⚠ このまま足しても取り返しがつきにくい状態です</span>' +
+            cause + '。作った調色に何を足しても、濁りの原因そのものは薄まらず、ΔEはほとんど下がりません（足すだけの最善手でも改善は約 ' + bestAddGain.toFixed(1) + ' どまり）。ここだけは例外として、作り直しを前提にしたレシピを出します。</div>';
+          html += summaryHtml;
+          html += '<div class="moves-title">作り直すならこの配合で（今の配合から減らす）</div>';
+          if (rebuild.reasons.length) {
+            html += '<ul class="dir-list">';
+            rebuild.reasons.forEach(function (r) {
+              html += '<li><span class="dir-key">減らす</span><span>' + escapeHtml(r) + '</span></li>';
+            });
+            html += "</ul>";
+          }
+          var recipeText = PAINTS.filter(function (p) { return rebuild.recipe[p.id] > 0; })
+            .map(function (p) { return p.name + " " + rebuild.recipe[p.id] + "滴"; }).join(" ／ ");
+          if (!recipeText) recipeText = "（該当なし）";
+          html += '<p class="guide-lead" style="font-size:.9rem">作り直し配合： <strong>' + escapeHtml(recipeText) + '</strong>' +
+            (rebuild.dE !== null ? '<br />この配合から始め直すと ΔE は約 ' + rebuild.dE.toFixed(1) + ' からのスタートになります（今は ' + curDE.toFixed(1) + '）。そこからは「足す」調整で追い込めます。' : '') + '</p>';
+          html += '<div class="moves"><button type="button" class="move" id="rebuildApplyBtn">' +
+            '<span class="move-main">この作り直し配合に置き換える<small>今の調色はリセットされます。実塗料では新しい調色カップで作り直してください</small></span>' +
+            '<span class="move-apply">作り直す</span></button></div>';
+          html += '<p class="guide-empty" style="margin-top:10px">作り直したくない場合は、下の「足すだけの一手」が今できる最善です。ただし濁りは残りやすいので、近づけきれない前提で進めてください。</p>';
+          if (addMoves.length) {
+            html += '<div class="moves-title" style="margin-top:12px">足すだけなら（次善策）</div><div class="moves">';
+            addMoves.slice(0, 2).forEach(function (m) {
+              var ex = m.paint.id === "K" ? "<small>黒は少量でも強くくすむので、入れすぎに注意</small>" : (m.paint.id === "W" ? "<small>明るくなりますが、彩度は少し下がります</small>" : "");
+              html += '<button type="button" class="move" data-apply="' + m.paint.id + ":" + m.delta + '">' +
+                '<span class="dot" style="background:' + m.paint.css + '"></span>' +
+                '<span class="move-main">' + m.paint.name + ' を足す（+' + m.delta + ' 滴）' + ex + '</span>' +
+                '<span class="move-de">ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1) + '</span>' +
+                '<span class="move-apply">実行</span></button>';
+            });
+            html += "</div>";
+          }
+          body.innerHTML = html;
+          bindMoveButtons(body);
+          var rbBtn = document.getElementById("rebuildApplyBtn");
+          if (rbBtn) {
+            rbBtn.addEventListener("click", function () {
+              PAINTS.forEach(function (p) { state.drops[p.id] = rebuild.recipe[p.id] || 0; });
+              hideResult();
+              render();
+            });
+          }
+          return;
+        }
+
+        /* ===== 通常時：警告も一手もすべて「足す」で解決する ===== */
+        var blackTooMuch = (kShare >= 0.10 && dC > 4) || kShare >= 0.14;
+        if (blackTooMuch) {
+          html += '<div class="alert warn"><span class="alert-title">⚠ 黒が多めです（配合の ' +
+            Math.round(kShare * 100) + '%）</span>' +
+            '黒は入れれば入れるほどくすみます。ただし今の段階なら作り直さなくて大丈夫です。黒以外の色を足していくと全体の量が増えて黒の割合が下がり、くすみが薄まります。これ以上黒は足さないでください。暗くしたいときは、黒ではなく補色（反対色）の原色を少し足す方が、くすまずに暗くできます。</div>';
+        }
+        if (cShare >= 0.08 && mShare >= 0.08 && yShare >= 0.08 && dC > 3) {
+          html += '<div class="alert warn"><span class="alert-title">三原色が3色入って少し濁っています</span>' +
+            'シアン・マゼンタ・イエローを全部混ぜると濁りやすいです。今入っている色を減らす必要はありません。見本の主役になっている2色を多めに足して割合をそちらへ寄せると、3色目の影響が薄まって色が澄んできます。主役でない原色はこれ以上足さないでください。</div>';
+        }
+        if (wShare >= 0.35 && dC > 4) {
+          html += '<div class="alert warn"><span class="alert-title">白が多めでパステル寄りになっています（配合の ' +
+            Math.round(wShare * 100) + '%）</span>' +
+            '白は明るくする代わりに彩度を下げます。作り直さずに直すなら、鮮やかな原色を足して全体を濃くすることです。量が増える分、白の割合が下がって鮮やかさが戻ります。白をさらに足しても鮮やかにはなりません。</div>';
+        }
+
+        html += summaryHtml;
+
+        var dirs = [];
+        if (Math.abs(dL) > 2) {
+          dirs.push({ key: "明るさ", text: dL > 0
+            ? "見本より暗いです（明度 " + fmtSigned(dL) + " 不足）。今の色にホワイトを足して明るくしましょう。"
+            : "見本より明るいです（明度 " + fmtSigned(-dL) + " 過多）。白を抜くのではなく、原色を足して濃くすることで白の割合を下げ、明るさを抑えましょう。" });
+        }
+        if (Math.abs(dC) > 3) {
+          dirs.push({ key: "彩度", text: dC > 0
+            ? "見本よりくすんでいます（彩度 " + fmtSigned(dC) + " 不足）。鮮やかな原色を足して色を強くしましょう。白と黒はこれ以上足さない方が澄みます。"
+            : "見本より鮮やかすぎます（彩度 " + fmtSigned(-dC) + " 過多）。ホワイトを足して薄めるか、補色を少し足して落ち着かせましょう（どちらも足す操作です）。" });
+        }
+        var hueParts = [];
+        if (da > 3) hueParts.push("マゼンタやイエローを足して赤みを強める");
+        else if (da < -3) hueParts.push("シアンを足して赤みを抑える");
+        if (db > 3) hueParts.push("イエローを足して黄みを強める");
+        else if (db < -3) hueParts.push("シアンやマゼンタを足して黄みを抑え、青寄りにする");
+        if (hueParts.length) dirs.push({ key: "色み", text: hueParts.join("／") + "方向へ、足して寄せていきましょう。" });
+
+        if (dirs.length) {
+          html += '<ul class="dir-list">';
+          dirs.forEach(function (d) {
+            html += '<li><span class="dir-key">' + d.key + '</span><span>' + d.text + '</span></li>';
+          });
+          html += "</ul>";
+        }
+
+        /* ---- 次の一手：足すだけ（シミュレーションで ΔE が下がる順） ---- */
+        var moves = addMoves;
+        if (moves.length) {
+          html += '<div class="moves-title">次の一手 ― 今の調色に足すだけ（押すとそのまま反映されます）</div><div class="moves">';
+          moves.forEach(function (m) {
+            var label = m.paint.name + " を足す（+" + m.delta + " 滴）";
+            var extra = "";
+            if (m.paint.id === "K") extra = "<small>黒は少量でも強くくすむので、入れすぎに注意</small>";
+            else if (m.paint.id === "W") extra = "<small>明るくなりますが、彩度は少し下がります</small>";
+            else if (m.paint.id === "C" || m.paint.id === "M" || m.paint.id === "Y") extra = "<small>足すことで他の色の割合が下がり、全体のバランスが寄ります</small>";
+            html += '<button type="button" class="move" data-apply="' + m.paint.id + ":" + m.delta + '">' +
+              '<span class="dot" style="background:' + m.paint.css + '"></span>' +
+              '<span class="move-main">' + label + extra + '</span>' +
+              '<span class="move-de">ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1) + '</span>' +
+              '<span class="move-apply">実行</span></button>';
+          });
+          html += "</div>";
+          html += '<p class="guide-empty" style="margin-top:8px">ヒントはすべて「今の調色に足す」前提です。塗料は一度混ぜたら減らせないので、減らす指示は出しません。</p>';
+        } else {
+          html += '<p class="guide-empty">足すだけでは大きくは動きません。1〜2滴ずつ原色を足して ΔE の変化を見ながら微調整しましょう。大きく足すと行き過ぎやすい段階です。</p>';
+        }
+
+        body.innerHTML = html;
+        bindMoveButtons(body);
+      }
+      function fmtSigned(v) { return (v > 0 ? "+" : "") + v.toFixed(0); }
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function bindMoveButtons(scope) {
+        var btns = scope.querySelectorAll("[data-apply]");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            var parts = this.getAttribute("data-apply").split(":");
+            var id = parts[0], delta = parseInt(parts[1], 10);
+            var cur = state.drops[id] || 0;
+            if (delta > 0 && cur === 0 && totalDrops(state.drops) === 0) {
+              state.drops[id] = Math.min(MAX_DROPS, delta);
+            } else {
+              state.drops[id] = Math.max(0, Math.min(MAX_DROPS, cur + delta));
+            }
+            hideResult();
+            render();
+          });
+        }
+      }
+
+      /* ================= 描画 ================= */
+      var els = {};
+      function buildPaintRows() {
+        var wrap = document.getElementById("paintRows");
+        var html = "";
+        PAINTS.forEach(function (p) {
+          html +=
+            '<div class="paint" data-paint="' + p.id + '">' +
+              '<div class="paint-head">' +
+                '<span class="chip" style="background:' + p.css + '"></span>' +
+                '<div class="paint-names"><div class="paint-name">' + p.name + '</div>' +
+                '<div class="paint-sub">' + p.sub + '</div></div>' +
+                '<div class="paint-amt">' +
+                  '<button type="button" class="step" data-step="-1" aria-label="' + p.name + 'を1滴減らす">−</button>' +
+                  '<span class="drops" id="drops-' + p.id + '">0</span><span class="drops-unit">滴</span>' +
+                  '<button type="button" class="step" data-step="1" aria-label="' + p.name + 'を1滴足す">＋</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="paint-slider-row">' +
+                '<input type="range" min="0" max="' + MAX_DROPS + '" step="1" value="0" id="slider-' + p.id +
+                  '" style="--pc:' + p.css + '" aria-label="' + p.name + 'の滴数" />' +
+                '<span class="share" id="share-' + p.id + '">0%</span>' +
+              '</div>' +
+              '<div class="paint-note">' + p.note + '</div>' +
+            '</div>';
+        });
+        wrap.innerHTML = html;
+
+        PAINTS.forEach(function (p) {
+          var slider = document.getElementById("slider-" + p.id);
+          slider.addEventListener("input", function () {
+            state.drops[p.id] = parseInt(slider.value, 10) || 0;
+            hideResult();
+            render();
+          });
+        });
+        var steps = wrap.querySelectorAll("[data-step]");
+        for (var i = 0; i < steps.length; i++) {
+          steps[i].addEventListener("click", function () {
+            var row = this.closest(".paint");
+            var id = row.getAttribute("data-paint");
+            var d = parseInt(this.getAttribute("data-step"), 10);
+            state.drops[id] = Math.max(0, Math.min(MAX_DROPS, (state.drops[id] || 0) + d));
+            hideResult();
+            render();
+          });
+        }
+      }
+
+      function render() {
+        // 見本
+        var t = state.target;
+        document.getElementById("targetBox").style.background = "rgb(" + t.rgb.join(",") + ")";
+        document.getElementById("targetHex").textContent = toHex(t.rgb);
+        document.getElementById("sbTarget").style.background = "rgb(" + t.rgb.join(",") + ")";
+
+        // 自分の色
+        var total = totalDrops(state.drops);
+        var mineBox = document.getElementById("mineBox");
+        var mineHex = document.getElementById("mineHex");
+        var deVal = document.getElementById("deVal");
+        var scoreVal = document.getElementById("scoreVal");
+        var meterFill = document.getElementById("meterFill");
+
+        var sbMine = document.getElementById("sbMine");
+        if (total === 0) {
+          mineBox.classList.add("empty");
+          mineBox.style.background = "";
+          document.getElementById("mineEmpty").style.display = "flex";
+          mineHex.textContent = "—";
+          deVal.textContent = "—";
+          scoreVal.textContent = "0";
+          meterFill.style.width = "0%";
+          sbMine.classList.add("empty");
+          sbMine.style.background = "";
+          document.getElementById("sbDe").textContent = "—";
+          document.getElementById("sbScore").textContent = "0";
+        } else {
+          var rgb = mixRGB(state.drops);
+          var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+          var dE = deltaE00(lab, t.lab);
+          mineBox.classList.remove("empty");
+          document.getElementById("mineEmpty").style.display = "none";
+          mineBox.style.background = "rgb(" + rgb.join(",") + ")";
+          mineHex.textContent = toHex(rgb);
+          deVal.textContent = dE.toFixed(1);
+          var sc = scoreFromDE(dE);
+          scoreVal.textContent = sc;
+          sbMine.classList.remove("empty");
+          sbMine.style.background = "rgb(" + rgb.join(",") + ")";
+          document.getElementById("sbDe").textContent = dE.toFixed(1);
+          document.getElementById("sbScore").textContent = sc;
+          meterFill.style.width = sc + "%";
+          meterFill.style.background = dE <= 3 ? "var(--good)" : dE <= 8 ? "var(--accent)" : "#c2543a";
+          if (state.bestDE === null || dE < state.bestDE) state.bestDE = dE;
+        }
+        document.getElementById("bestLine").textContent = state.bestDE === null
+          ? "この見本でのベスト： まだ記録なし"
+          : "この見本でのベスト： ΔE " + state.bestDE.toFixed(1) + "（一致度 " + scoreFromDE(state.bestDE) + "%）";
+
+        // 塗料コントロール同期
+        PAINTS.forEach(function (p) {
+          document.getElementById("drops-" + p.id).textContent = state.drops[p.id];
+          document.getElementById("slider-" + p.id).value = state.drops[p.id];
+          document.getElementById("share-" + p.id).textContent =
+            total > 0 ? Math.round(share(state.drops, p.id) * 100) + "%" : "0%";
+        });
+
+        // 配合バー
+        var bar = document.getElementById("mixbar");
+        var barHtml = "";
+        PAINTS.forEach(function (p) {
+          var pct = total > 0 ? share(state.drops, p.id) * 100 : 0;
+          barHtml += '<div style="width:' + pct + '%;background:' + p.css + '"></div>';
+        });
+        bar.innerHTML = barHtml;
+        document.getElementById("mixTotal").textContent = "合計 " + total + " 滴" +
+          (total > 0 ? "（" + PAINTS.filter(function (p) { return state.drops[p.id] > 0; })
+            .map(function (p) { return p.name + " " + state.drops[p.id]; }).join(" ／ ") + "）" : "");
+
+        buildGuide();
+      }
+
+      /* ================= 判定 ================= */
+      function rankFor(dE) {
+        if (dE <= 2) return { rank: "S", title: "プロ級の調色！", comment: "目視ではほぼ見分けがつかないレベルです。実塗料でもこの精度はなかなか出ません。" };
+        if (dE <= 4) return { rank: "A", title: "ほぼ完璧です", comment: "わずかな差しかありません。ここまで寄せられれば実戦でも十分通用します。" };
+        if (dE <= 7) return { rank: "B", title: "合格ライン", comment: "並べて比べれば少し差が分かりますが、単体では気づきにくい範囲です。" };
+        if (dE <= 12) return { rank: "C", title: "あと一歩", comment: "方向は合っています。ヒントの「足すだけの次の一手」を試すと、作った色のままぐっと近づくはずです。" };
+        return { rank: "D", title: "まだ差があります", comment: "ヒントを確認してください。通常は今の色に足して直せますが、濁りが取り返しがつかない場合は作り直しレシピが出ます。" };
+      }
+      function hideResult() {
+        document.getElementById("resultPanel").hidden = true;
+      }
+      function showResult() {
+        var total = totalDrops(state.drops);
+        var panel = document.getElementById("resultPanel");
+        if (total === 0) {
+          panel.hidden = false;
+          panel.innerHTML = '<p class="guide-lead" style="margin:0">まだ何も混ぜていません。塗料を足してから判定しましょう。</p>';
+          panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          return;
+        }
+        var rgb = mixRGB(state.drops);
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        var dE = deltaE00(lab, state.target.lab);
+        var r = rankFor(dE);
+        var maxDrops = Math.max.apply(null, PAINTS.map(function (p) {
+          return Math.max(state.target.recipe[p.id], state.drops[p.id]);
+        }).concat([1]));
+
+        var rows = "";
+        PAINTS.forEach(function (p) {
+          var mine = state.drops[p.id], ans = state.target.recipe[p.id];
+          rows += '<div class="recipe-row"><span class="r-name"><span class="dot" style="background:' + p.css + '"></span>' + p.name + '</span>' +
+            '<span class="rbar"><div style="width:' + (mine / maxDrops * 100) + '%;background:' + p.css + '"></div><span>' + mine + '滴</span></span>' +
+            '<span class="rbar"><div style="width:' + (ans / maxDrops * 100) + '%;background:' + p.css + '"></div><span>' + ans + '滴</span></span></div>';
+        });
+
+        panel.hidden = false;
+        panel.innerHTML =
+          '<div class="result-head"><div class="rank">' + r.rank + '</div>' +
+          '<div><div class="r-title">' + r.title + '</div>' +
+          '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%</div></div></div>' +
+          '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
+          '<div class="recipe"><h3>配合の答え合わせ</h3>' +
+          '<div class="recipe-legend"><span></span><span>あなたの配合</span><span>見本の配合</span></div>' + rows + '</div>' +
+          '<div class="result-btns">' +
+          '<button type="button" class="btn" id="keepAdjustBtn">このまま調整をつづける</button>' +
+          '<button type="button" class="btn primary" id="nextTargetBtn">次の見本へ</button></div>';
+        document.getElementById("keepAdjustBtn").addEventListener("click", hideResult);
+        document.getElementById("nextTargetBtn").addEventListener("click", function () {
+          newTarget();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function newTarget() {
+        state.target = genTarget();
+        state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+        state.bestDE = null;
+        hideResult();
+        render();
+      }
+
+      /* ================= 初期化 ================= */
+      buildPaintRows();
+      state.target = genTarget();
+      render();
+
+      var segBtns = document.querySelectorAll(".seg button");
+      for (var i = 0; i < segBtns.length; i++) {
+        segBtns[i].addEventListener("click", function () {
+          for (var j = 0; j < segBtns.length; j++) segBtns[j].setAttribute("aria-pressed", "false");
+          this.setAttribute("aria-pressed", "true");
+          state.difficulty = this.getAttribute("data-diff");
+          newTarget();
+        });
+      }
+      var guideToggleBtn = document.getElementById("guideToggle");
+      guideToggleBtn.addEventListener("click", function () {
+        var wrap = document.getElementById("guideBodyWrap");
+        var open = wrap.hidden;
+        wrap.hidden = !open;
+        guideToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        guideToggleBtn.textContent = open ? "ヒントを閉じる" : "ヒントを見る";
+      });
+      document.getElementById("newTargetBtn").addEventListener("click", newTarget);
+      document.getElementById("resetBtn").addEventListener("click", function () {
+        state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+        state.bestDE = null;
+        hideResult();
+        render();
+      });
+      document.getElementById("finishBtn").addEventListener("click", showResult);
+    </script>
+  </body>
+</html>
