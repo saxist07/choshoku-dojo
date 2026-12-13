@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=8" />
   </head>
   <body>
     <main>
@@ -36,7 +36,7 @@
       <footer class="fineprint">※ このアプリの混色は、塗料の混色計算で使われる Kubelka-Munk 理論（各塗料の光の吸収と散乱の比を配合の割合で平均する方法）で近似し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
     </main>
 
-    <script src="common.js?v=2"></script>
+    <script src="common.js?v=5"></script>
     <script>
       "use strict";
 
@@ -51,13 +51,26 @@
             '<a class="finish-btn" href="index.html">模型調色道場で遊ぶ</a>';
           return;
         }
-        var j = judge(shared.target, shared.mine);
+        var isColor = !shared.target;  // 色の見本（画像などから作った見本。配合がない）
+        var j = judge(targetOfShared(shared), shared.mine);
+        var best = isColor ? bestRecipeFor(j.target.lab) : null;
+        var rank = rankWithLimit(j.dE, best ? best.dE : null);
         var score = scoreFromDE(j.dE);
-        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target, shared.mine);
+        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine);
+        var recipeHtml;
+        if (isColor) {
+          recipeHtml = '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">5 色で作れる一番近い配合（ΔE ' + best.dE.toFixed(1) + '）</span></h3>' +
+            '<p class="recipe-note">見本の色は ' + toHex(j.target.rgb) + ' です。</p>' +
+            recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, best.recipe, best.rgb, "配合の一例") + '</div>';
+        } else {
+          recipeHtml = '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
+            recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, shared.target, j.target.rgb) + '</div>';
+        }
         card.innerHTML =
-          '<div class="result-head"><div class="rank">' + j.rank.rank + '</div>' +
-          '<div><div class="r-title">' + j.rank.title + '</div>' +
-          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ 難易度 ' + DIFFICULTY_LABELS[shared.difficulty] + '</div></div></div>' +
+          '<div class="result-head"><div class="rank">' + rank.rank + '</div>' +
+          '<div><div class="r-title">' + rank.title + '</div>' +
+          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ ' + (isColor ? '色の見本' : '難易度 ' + DIFFICULTY_LABELS[shared.difficulty]) + '</div></div></div>' +
+          (rank.reached ? '<p class="result-lead">' + rank.comment + '</p>' : '') +
           '<div class="result-score">' +
             '<div class="score-main"><span class="score-label">一致度</span><span class="score-num">' + score + '<small>%</small></span></div>' +
             '<div class="meter" role="img" aria-label="一致度 ' + score + '%"><div class="meter-fill" style="width:' + score + '%;background:' + meterColor(j.dE) + '"></div></div>' +
@@ -66,11 +79,8 @@
             '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.target.rgb.join(",") + ')"></div><figcaption><span class="sw-name">見本</span></figcaption></figure>' +
             '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.mine.rgb.join(",") + ')"></div><figcaption><span class="sw-name">シェアした人の調色</span></figcaption></figure>' +
           '</div>' +
-          '<a class="finish-btn" href="' + escapeHtml(challengeHref) + '">同じ見本に挑戦する</a>' +
-          '<details class="spoiler"><summary>配合を見る（ネタバレ注意）</summary>' +
-            '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
-            recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, shared.target, j.target.rgb) + '</div>' +
-          '</details>';
+          '<a class="finish-btn" href="' + escapeHtml(challengeHref) + '">' + (isColor ? '同じ色に挑戦する' : '同じ見本に挑戦する') + '</a>' +
+          '<details class="spoiler"><summary>配合を見る（ネタバレ注意）</summary>' + recipeHtml + '</details>';
       }
       // 旧版（版 1）のリンクは、凍結した v1/ で投稿当時の計算のまま表示する
       if (!redirectLegacyShare("result.html")) {

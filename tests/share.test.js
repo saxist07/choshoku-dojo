@@ -52,7 +52,7 @@ function load(pageScript, hash, exportNames, common = V2.common) {
     document, window, location, history, () => ({ rowGap: "14px", top: "8px" }));
   return { api, els, seg, replaced, navigated };
 }
-const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves";
+const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide";
 
 const { api } = load(indexScript, "", IDX);
 const T = { C: 10, M: 0, Y: 5, W: 3, K: 1 }, M = { C: 12, M: 0, Y: 6, W: 3, K: 0 };
@@ -87,7 +87,7 @@ const tests = {
     const target = { C: 0, M: 10, Y: 4, W: 7, K: 0 }, drops = { C: 0, M: 15, Y: 5, W: 6, K: 0 };
     const rgb = r.api.mixRGB(target);
     r.api.state.target = { recipe: target, rgb, lab: r.api.rgbToLab(...rgb) };
-    const cur = r.api.judge(target, drops).dE;
+    const cur = r.api.judge(r.api.targetFromRecipe(target), drops).dE;
     const moves = r.api.bestAddMoves(drops, cur);
     assert.ok(moves.length > 0 && moves[0].next, "2 手読みの一手が出ない");
     assert.notStrictEqual(moves[0].next.paint.id, moves[0].paint.id);
@@ -95,8 +95,8 @@ const tests = {
   },
   "生成した URL を読み取ると元に戻る（配合あり／なし）"() {
     assert.match(hTM, /^#r=[A-Za-z0-9_-]{18}$/);
-    assert.deepStrictEqual(api.parseShareHash(hTM), { difficulty: "hard", target: T, mine: M });
-    assert.deepStrictEqual(api.parseShareHash(hT), { difficulty: "hard", target: T, mine: null });
+    assert.deepStrictEqual(api.parseShareHash(hTM), { difficulty: "hard", target: T, rgb: null, mine: M });
+    assert.deepStrictEqual(api.parseShareHash(hT), { difficulty: "hard", target: T, rgb: null, mine: null });
     assert.notStrictEqual(hT, hTM);
     assert.notStrictEqual(api.buildShareHash("easy", T, M), hTM, "難易度が違えば別の符号");
   },
@@ -113,7 +113,10 @@ const tests = {
       "", "#", "#r=", "#r=abc", "#r=" + "!".repeat(18), "#r=" + "A".repeat(19), "r=" + hTM.slice(3),
       "#v=1&d=easy&t=1.0.0.0.0", hTM + "A",
       encodeBytes([3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),             // 未知の版
-      encodeBytes([2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),             // 難易度が範囲外
+      encodeBytes([2, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),             // 種類が範囲外
+      encodeBytes([2, 3, 10, 20, 30, 1, 0, 0, 0, 0, 0, 0]),          // 色の見本の空き領域が 0 でない
+      encodeBytes([2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 41]),            // 黒が 40 滴超
+      encodeBytes([2, 1, 1, 0, 0, 0, 201, 0, 0, 0, 0, 0]),           // 白が 200 滴超
       encodeBytes([2, 1, 41, 0, 0, 0, 0, 0, 0, 0, 0, 0]),            // 見本が 40 滴超
       encodeBytes([2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 99]),            // 配合が 40 滴超
       encodeBytes([2, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]),             // 見本が全部 0
@@ -140,7 +143,7 @@ const tests = {
     assert.strictEqual(r.api.state.difficulty, "easy");
     assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["true", "false", "false"]);
     assert.strictEqual(r.els.sharedBanner.hidden, false);
-    const j = r.api.judge(target, mine);
+    const j = r.api.judge(r.api.targetFromRecipe(target), mine);
     assert.strictEqual(r.els.sharedBannerText.textContent,
       "シェアした人の結果はランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。同じ見本に挑戦してみよう！");
     assert.deepStrictEqual(r.replaced, ["/choshoku-dojo/index.html"]);
@@ -162,7 +165,7 @@ const tests = {
   },
   "結果ページ：配合から計算した結果・挑戦リンク・ネタバレ付きの配合を出す"() {
     const r = load(resultScript, hTM, "judge");
-    const j = api.judge(T, M);
+    const j = api.judge(api.targetFromRecipe(T), M);
     const html = r.els.resultCard.innerHTML;
     assert.ok(html.includes('<div class="rank">' + j.rank.rank + "</div>"));
     assert.ok(html.includes("色差 ΔE " + j.dE.toFixed(1)) && html.includes("難易度 むずかしい"));
@@ -204,6 +207,119 @@ Object.assign(tests, {
   "版 2 のリンクは v1 へ転送しない"() {
     const r = load(resultScript, hTM, "judge");
     assert.deepStrictEqual(r.navigated, []);
+  },
+});
+
+Object.assign(tests, {
+  "ヒント: 淡い色の見本でも、ヒント（最初の一手＋足す一手）に従えば再現の限界近くまで届く"() {
+    for (const rgb of [[233, 190, 160], [170, 200, 230], [128, 128, 128]]) {
+      const r = load(indexScript, "", IDX);
+      const t = r.api.targetFromRgb(rgb);
+      t.best = r.api.bestRecipeFor(t.lab);
+      r.api.state.target = t;
+      r.api.state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+      r.api.buildGuide();
+      const m = /data-apply="(\w):(\d+)"/.exec(r.els.guideBody.innerHTML);
+      assert.strictEqual(m[1], "W", rgb + " は白をベースに始める");
+      let drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+      drops.W = +m[2];
+      let cur = r.api.judge(t, drops).dE;
+      for (let i = 0; i < 60; i++) {
+        const mv = r.api.bestAddMoves(drops, cur);
+        if (!mv.length) break;
+        drops = Object.assign({}, drops); drops[mv[0].paint.id] += mv[0].delta; cur = mv[0].dE;
+      }
+      assert.ok(cur < t.best.dE + 1, `${rgb}: ヒントで ΔE ${cur.toFixed(1)}（限界 ${t.best.dE.toFixed(1)}）`);
+    }
+  },
+  "白は 200 滴まで、ほかの色は 40 滴まで受け付ける"() {
+    const r = api.parseShareHash(api.buildShareHash("easy", { C: 1, M: 0, Y: 0, W: 200, K: 0 }, { C: 0, M: 0, Y: 1, W: 200, K: 0 }));
+    assert.strictEqual(r.target.W, 200);
+    assert.strictEqual(r.mine.W, 200);
+    assert.deepStrictEqual(api.PAINTS.map((p) => p.max), [40, 40, 40, 200, 40]);
+  },
+  "色の見本: URL の往復（難易度なし・RGB）"() {
+    const h = api.buildShareHash("hard", { rgb: [233, 190, 160] }, M);
+    assert.match(h, /^#r=[A-Za-z0-9_-]{18}$/);
+    assert.deepStrictEqual(api.parseShareHash(h), { difficulty: null, target: null, rgb: [233, 190, 160], mine: M });
+    assert.deepStrictEqual(api.parseShareHash(api.buildShareHash(null, { rgb: [0, 255, 0] })).rgb, [0, 255, 0]);
+  },
+  "一番近い配合の探索: 配合から作った色はほぼ完全に、淡い色は白を多く使って近づける"() {
+    const t = api.targetFromRecipe({ C: 9, M: 3, Y: 17, W: 15, K: 2 });
+    assert.ok(api.bestRecipeFor(t.lab).dE < 0.5);
+    const skin = api.bestRecipeFor(api.targetFromRgb([233, 190, 160]).lab);
+    assert.ok(skin.dE < 5, "肌色の限界 ΔE " + skin.dE);
+    assert.ok(skin.recipe.W > 40, "白を 40 滴より多く使う: " + JSON.stringify(skin.recipe));
+    api.PAINTS.forEach((p) => assert.ok(skin.recipe[p.id] <= p.max));
+    const vivid = api.bestRecipeFor(api.targetFromRgb([0, 255, 0]).lab);
+    assert.ok(vivid.dE > 5, "蛍光の緑は 5 色では再現できない");
+  },
+  "カラーコードの読み取り: #RRGGBB / #RGB / # なし / 大文字小文字・前後の空白を受け付け、それ以外は null"() {
+    const r = load(indexScript, "", "parseHexColor");
+    assert.deepStrictEqual(r.api.parseHexColor("#E9BEA0"), [233, 190, 160]);
+    assert.deepStrictEqual(r.api.parseHexColor(" e9bea0 "), [233, 190, 160]);
+    assert.deepStrictEqual(r.api.parseHexColor("#abc"), [170, 187, 204]);
+    ["", "#", "#12", "#1234", "#12345", "#1234567", "#GGGGGG", "rgb(1,2,3)", "E9 BE A0", null].forEach((t) =>
+      assert.strictEqual(r.api.parseHexColor(t), null, "弾くべき: " + t));
+  },
+  "画像の色の取り出し: 周りの平均を取り、画像の端でははみ出しを除く"() {
+    // 3×3 の画像。中央だけ赤、ほかは黒
+    const data = new Uint8ClampedArray(3 * 3 * 4);
+    data.set([255, 0, 0, 255], (1 * 3 + 1) * 4);
+    assert.deepStrictEqual(api.averageColor(data, 3, 3, 1, 1, 0), [255, 0, 0]);
+    assert.deepStrictEqual(api.averageColor(data, 3, 3, 1, 1, 1), [28, 0, 0]);   // 9 ピクセルの平均
+    assert.deepStrictEqual(api.averageColor(data, 3, 3, 0, 0, 1), [64, 0, 0]);   // 角は 4 ピクセルの平均
+  },
+  "ゲーム画面: 色の見本のリンクで開くと、難易度なし・再現の限界つきで始まる"() {
+    const rgb = [233, 190, 160];
+    const r = load(indexScript, api.buildShareHash(null, { rgb }, M), IDX);
+    assert.strictEqual(r.api.state.target.recipe, null);
+    assert.deepStrictEqual(r.api.state.target.rgb, rgb);
+    assert.ok(r.api.state.target.best && r.api.state.target.best.dE < 5);
+    assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["false", "false", "false"]);
+    assert.strictEqual(r.els.sharedBannerTitle.textContent, "シェアされた見本です");
+    assert.match(r.els.sharedBannerText.textContent, /^シェアした人の結果はランク[SABCD]（ΔE [\d.]+）。同じ色に挑戦してみよう！この色は 5 色の配合で ΔE [\d.]+ まで近づけられます/);
+  },
+  "ゲーム画面: 色の見本の判定は配合の一例で答え合わせし、シェアは色の見本で送る"() {
+    const r = load(indexScript, api.buildShareHash(null, { rgb: [233, 190, 160] }), IDX);
+    r.api.state.drops = { C: 0, M: 1, Y: 3, W: 60, K: 0 };
+    r.api.showResult();
+    const html = r.els.resultPanel.innerHTML;
+    assert.ok(html.includes("近づけるための配合の一例") && html.includes("配合の一例（#") && html.includes("この見本の再現の限界は ΔE"));
+    const intent = new URL(html.match(/href="([^"]+)"/)[1].replace(/&amp;/g, "&"));
+    assert.match(intent.searchParams.get("text"), /色の見本でランク.*同じ色に挑戦してみて/);
+    const shared = api.parseShareHash(new URL(intent.searchParams.get("url")).hash);
+    assert.deepStrictEqual(shared.rgb, [233, 190, 160]);
+    assert.deepStrictEqual(shared.mine, { C: 0, M: 1, Y: 3, W: 60, K: 0 });
+  },
+  "色の見本: 再現の限界まで近づけたら「再現の限界に到達！」と出す（ランクの文字は ΔE のまま）"() {
+    // #FFF はホワイト単色（ΔE 2.4）が限界。ホワイトだけで判定するとランク A ＋ 限界に到達
+    let r = load(indexScript, api.buildShareHash(null, { rgb: [255, 255, 255] }), IDX);
+    r.api.state.drops = { C: 0, M: 0, Y: 0, W: 10, K: 0 };
+    r.api.showResult();
+    let html = r.els.resultPanel.innerHTML;
+    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界は ΔE 2.4"));
+    // 限界から遠いときは普通の結果
+    r.api.state.drops = { C: 0, M: 0, Y: 1, W: 10, K: 0 };
+    r.api.showResult();
+    assert.ok(!r.els.resultPanel.innerHTML.includes("再現の限界に到達"));
+    // 配合の見本（限界 0）では出ない
+    r = load(indexScript, api.buildShareHash("easy", T), IDX);
+    r.api.state.drops = { C: 10, M: 0, Y: 5, W: 3, K: 2 };
+    r.api.showResult();
+    assert.ok(!r.els.resultPanel.innerHTML.includes("再現の限界に到達"));
+    // 結果ページでも同じ
+    r = load(resultScript, api.buildShareHash(null, { rgb: [255, 255, 255] }, { C: 0, M: 0, Y: 0, W: 10, K: 0 }), "judge");
+    html = r.els.resultCard.innerHTML;
+    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界は ΔE 2.4"));
+  },
+  "結果ページ: 色の見本は「色の見本」「同じ色に挑戦する」と配合の一例を出す"() {
+    const h = api.buildShareHash(null, { rgb: [233, 190, 160] }, { C: 0, M: 1, Y: 3, W: 60, K: 0 });
+    const r = load(resultScript, h, "judge");
+    const html = r.els.resultCard.innerHTML;
+    assert.ok(html.includes("／ 色の見本</div>"));
+    assert.ok(html.includes('href="index.html' + h + '">同じ色に挑戦する</a>'));
+    assert.ok(html.includes("近づけるための配合の一例") && html.includes("見本の色は #E9BEA0 です"));
   },
 });
 

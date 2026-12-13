@@ -76,6 +76,23 @@ h2 {
 .app-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 4px 2px 0; }
 .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
 .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
+/* 見本色を指定ボタン：難易度の右、↻ の左（パソコン幅では 1 行）。
+   スマホ幅では 2 行にする：1 行目「タイトル … ↻」、2 行目「難易度＋見本色を指定」（横幅いっぱい） */
+.btn.image-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; flex: none; }
+.app-header > #newTargetBtn { align-self: center; }
+@media (max-width: 600px) {
+  .app-header > #newTargetBtn { order: 1; margin-left: auto; }
+  .header-controls { order: 2; flex-basis: 100%; margin-left: 0; }
+  .header-controls .seg { flex: 1; min-width: 0; }
+  .header-controls .seg button { flex: 1; padding: 8px 4px; font-size: .8rem; white-space: nowrap; }
+  .btn.image-btn { padding: 6px 10px; gap: 4px; font-size: .82rem; }
+}
+@media (max-width: 380px) { .header-controls .seg button { font-size: .74rem; } }
+/* とても狭い画面（〜340px）では、見本色を指定ボタンはアイコンだけにする */
+@media (max-width: 340px) {
+  .btn.image-btn span { display: none; }
+  .btn.image-btn { width: 2.5rem; padding: 0; justify-content: center; }
+}
 .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 h2 .h2-sub, h3 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
 
@@ -222,6 +239,9 @@ body.score-hidden .score-body { display: none; }
   display: flex; align-items: center; justify-content: center; padding: 0;
 }
 .step:active { transform: translateY(1px); }
+.step.step-10 { width: auto; border-radius: 999px; padding: 0 10px; font-size: .8rem; flex: none; }
+.paint-bulk { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; font-size: .76rem; color: var(--sub); }
+.paint-bulk .paint-max { margin-left: 4px; }
 .drops { font-weight: 900; font-size: 1.2rem; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
 .drops-unit { font-size: .74rem; color: var(--sub); }
 .paint-slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
@@ -316,3 +336,38 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .result-score .score-label { font-size: .9rem; font-weight: 900; color: var(--sub); }
 .result-score .score-main .score-num { font-size: 2.8rem; }
 .result-score .score-main .score-num small { font-size: 1.3rem; }
+
+/* ---------- 画像から見本の色を選ぶ（index.html） ---------- */
+.picker {
+  width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--ink); box-shadow: var(--shadow);
+  padding: 16px; overflow: auto;
+}
+.picker::backdrop { background: rgba(0, 0, 0, .55); }
+.picker-note { font-size: .8rem; color: var(--sub); margin: 6px 0; }
+.picker-section { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.picker-section h3 { font-size: .9rem; font-weight: 900; margin: 0 0 8px; }
+.picker-hex-row { display: flex; align-items: center; gap: 8px; }
+.picker-hex-row input[type="color"] { width: 48px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); flex: none; }
+.picker-hex-row input[type="text"] {
+  flex: 1; min-width: 0; font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--ink);
+}
+.picker-hex-row input[aria-invalid="true"] { border-color: var(--bad-line); }
+.picker-stage[hidden], #pickerLoupe[hidden] { display: none; }
+.picker-stage { margin-top: 8px; }
+.picker-error { font-size: .88rem; color: var(--bad-ink); background: var(--bad-bg); border: 1px solid var(--bad-line); border-radius: 10px; padding: 8px 12px; }
+.picker-stage { display: flex; justify-content: center; background: var(--panel-2); border-radius: 10px; overflow: hidden; }
+.picker-stage canvas {
+  display: block; max-width: 100%; max-height: 55vh; width: auto; height: auto;
+  touch-action: none; cursor: crosshair;
+}
+.picker-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+#pickerLoupe { width: 64px; height: 64px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); image-rendering: pixelated; flex: none; }
+.picker-swatch { width: 64px; height: 64px; border-radius: 8px; border: 1px solid rgba(0,0,0,.18); background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 16px 16px; flex: none; }
+.picker-swatch { display: flex; align-items: center; justify-content: center; }
+.picker-hex { font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.picker-foot .finish-btn { flex: 1; min-height: 3rem; }
+.finish-btn:disabled { opacity: .45; cursor: default; }
+.recipe-note { font-size: .82rem; color: var(--sub); margin: 0 0 6px; }
