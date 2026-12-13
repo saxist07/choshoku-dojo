@@ -76,6 +76,10 @@ h2 {
 .app-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 4px 2px 0; }
 .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
 .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
+/* 画像から見本ボタン：タイトルの行の右端。狭い画面では難易度と ↻ が下の行に回る */
+.btn.image-btn { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; }
+.image-btn + input + .header-controls { flex-basis: 100%; justify-content: flex-end; }  /* 難易度と ↻ は常に 2 行目の右寄せ */
+@media (max-width: 360px) { .image-btn .label-extra { display: none; } .btn.image-btn { padding: 6px 10px; gap: 4px; } }
 .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 h2 .h2-sub, h3 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
 
@@ -338,8 +342,8 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .picker-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 #pickerLoupe { width: 64px; height: 64px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); image-rendering: pixelated; flex: none; }
 .picker-swatch { width: 64px; height: 64px; border-radius: 8px; border: 1px solid rgba(0,0,0,.18); background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 16px 16px; flex: none; }
-.picker-picked { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
-.picker-hex { font-size: .74rem; color: var(--sub); font-variant-numeric: tabular-nums; letter-spacing: .03em; min-height: 1.2em; }
+.picker-swatch { display: flex; align-items: center; justify-content: center; }
+.picker-hex { font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .picker-foot .finish-btn { flex: 1; min-height: 3rem; }
 .finish-btn:disabled { opacity: .45; cursor: default; }
 .recipe-note { font-size: .82rem; color: var(--sub); margin: 0 0 6px; }
