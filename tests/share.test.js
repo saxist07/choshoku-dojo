@@ -124,7 +124,7 @@ const tests = {
     r.api.state.drops = M;
     assert.strictEqual(r.api.siteBaseUrl(), "https://saxist07.github.io/choshoku-dojo/");
     const intent = new URL(r.api.shareIntentUrl(r.api.rankFor(3.2), 3.2));
-    assert.strictEqual(intent.origin + intent.pathname, "https://twitter.com/intent/tweet");
+    assert.strictEqual(intent.origin + intent.pathname, "https://x.com/intent/tweet");
     assert.strictEqual(intent.searchParams.get("url"), "https://saxist07.github.io/choshoku-dojo/result.html" + api.buildShareHash("normal", T, M));
     assert.match(intent.searchParams.get("text"), /ランクA「ほぼ完璧です」（ΔE 3\.2）.*#模型調色道場$/);
   },
