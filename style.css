@@ -313,6 +313,8 @@ body.score-hidden .score-body { display: none; }
 
 /* ---------- 注意書き ---------- */
 .fineprint { font-size: .76rem; color: var(--sub); margin: 0; padding: 0 4px; }
+.credits { margin-top: 12px; text-align: center; }
+.credits a { color: inherit; padding: 4px; text-underline-offset: 3px; }
 @media (max-width: 520px) {
   .sw-box { height: 118px; }
   .recipe-row, .recipe-legend { grid-template-columns: 76px 1fr 1fr; }
