@@ -297,7 +297,8 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb, targetLa
    URL のハッシュに「難易度・見本（配合または色）・シェアした人の配合」を難読化して入れる。
    例: result.html#r=XXXXXXXXXXXXXXXXXX （ゲーム画面への挑戦リンクも index.html#r=… で同じ形式）
    中身（13 バイト）: [版, 種類, 見本×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
-     種類 0〜2 = 難易度（見本は滴数×5）、種類 3 = 色の見本（見本は R, G, B, 0, 0）
+     種類 0〜2 = 難易度（見本は滴数×5）、種類 3 = 色の見本（見本は R, G, B, 0, 0）。
+     げきむず（塗料を戻せないモード）の結果は種類に GEKIMUZU_FLAG（0x10）を足す
    これを固定キーとの XOR（直前の出力も混ぜる）で見えにくくし、URL 用の Base64 にする。
    答えが URL から一目で読めないようにするための難読化で、暗号ではない（ソースを読めば復元できる）。
    ΔE とランクは配合から計算し直すので URL には入れない。 */
@@ -306,6 +307,7 @@ var DIFFICULTIES = ["easy", "normal", "hard"];
 var DIFFICULTY_LABELS = { easy: "かんたん", normal: "ふつう", hard: "むずかしい" };
 var SHARE_VERSION = 2;  // 1: 旧計算（v1/ に凍結）、2: Kubelka-Munk
 var COLOR_TARGET_KIND = 3;
+var GEKIMUZU_FLAG = 0x10;
 var SHARE_KEY = [0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a, 0x7c, 0x15, 0xf3, 0x9c, 0xc0, 0x60, 0x5c];
 function siteBaseUrl() {
   // ローカル（file://）で開いているときも公開 URL で共有する
@@ -316,13 +318,15 @@ function shareChecksum(bytes) {
   for (var i = 0; i < bytes.length; i++) sum = (sum + bytes[i] * (i + 7)) % 256;
   return sum;
 }
-/* target は配合（{C, M, Y, W, K}）か、色の見本（{ rgb: [r, g, b] }。このとき difficulty は無視） */
-function buildShareHash(difficulty, target, mine) {
+/* target は配合（{C, M, Y, W, K}）か、色の見本（{ rgb: [r, g, b] }。このとき difficulty は無視）。
+   gekimuzu は塗料を戻せないモードで遊んだ結果かどうか */
+function buildShareHash(difficulty, target, mine, gekimuzu) {
   var bytes = [SHARE_VERSION];
+  var flag = gekimuzu ? GEKIMUZU_FLAG : 0;
   if (target.rgb) {
-    bytes.push(COLOR_TARGET_KIND, target.rgb[0], target.rgb[1], target.rgb[2], 0, 0);
+    bytes.push(COLOR_TARGET_KIND | flag, target.rgb[0], target.rgb[1], target.rgb[2], 0, 0);
   } else {
-    bytes.push(DIFFICULTIES.indexOf(difficulty));
+    bytes.push(DIFFICULTIES.indexOf(difficulty) | flag);
     PAINTS.forEach(function (p) { bytes.push(target[p.id] || 0); });
   }
   PAINTS.forEach(function (p) { bytes.push(mine ? mine[p.id] || 0 : 0); });
@@ -371,8 +375,8 @@ function redirectLegacyShare(page) {
   return true;
 }
 /* 不正な値（形式違い・改変・範囲外・別の版）は null。シェアした人の配合は省略可（mine: null）。
-   配合の見本: { difficulty, target: 配合, rgb: null, mine }
-   色の見本:   { difficulty: null, target: null, rgb: [r, g, b], mine } */
+   配合の見本: { difficulty, target: 配合, rgb: null, mine, gekimuzu }
+   色の見本:   { difficulty: null, target: null, rgb: [r, g, b], mine, gekimuzu } */
 function parseShareHash(hash) {
   var bytes = decodeShareBytes(hash);
   if (!bytes || bytes[0] !== SHARE_VERSION) return null;
@@ -380,15 +384,17 @@ function parseShareHash(hash) {
   var mine = dropsFrom(bytes, 2 + n);
   if (!mine) return null;
   mine = totalDrops(mine) > 0 ? mine : null;
-  if (bytes[1] === COLOR_TARGET_KIND) {
+  var gekimuzu = (bytes[1] & GEKIMUZU_FLAG) !== 0;
+  var kind = bytes[1] & ~GEKIMUZU_FLAG;
+  if (kind === COLOR_TARGET_KIND) {
     if (bytes[5] !== 0 || bytes[6] !== 0) return null;
-    return { difficulty: null, target: null, rgb: [bytes[2], bytes[3], bytes[4]], mine: mine };
+    return { difficulty: null, target: null, rgb: [bytes[2], bytes[3], bytes[4]], mine: mine, gekimuzu: gekimuzu };
   }
-  var difficulty = DIFFICULTIES[bytes[1]];
+  var difficulty = DIFFICULTIES[kind];
   if (!difficulty) return null;
   var target = dropsFrom(bytes, 2);
   if (!target || totalDrops(target) === 0) return null;
-  return { difficulty: difficulty, target: target, rgb: null, mine: mine };
+  return { difficulty: difficulty, target: target, rgb: null, mine: mine, gekimuzu: gekimuzu };
 }
 /* parseShareHash の結果から見本を作る */
 function targetOfShared(shared) {

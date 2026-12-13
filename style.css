@@ -79,9 +79,10 @@ h2 {
 /* 見本色を指定ボタン：難易度の右、↻ の左（パソコン幅では 1 行）。
    スマホ幅では 2 行にする：1 行目「タイトル … ↻」、2 行目「難易度＋見本色を指定」（横幅いっぱい） */
 .btn.image-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; flex: none; }
-.app-header > #newTargetBtn { align-self: center; }
+.app-header > #newTargetBtn, .app-header > #gekimuzuBtn { align-self: center; }
 @media (max-width: 600px) {
-  .app-header > #newTargetBtn { order: 1; margin-left: auto; }
+  .app-header > #gekimuzuBtn { order: 1; margin-left: auto; padding: 6px 12px; font-size: .82rem; }
+  .app-header > #newTargetBtn { order: 1; }
   .header-controls { order: 2; flex-basis: 100%; margin-left: 0; }
   .header-controls .seg { flex: 1; min-width: 0; }
   .header-controls .seg button { flex: 1; padding: 8px 4px; font-size: .8rem; white-space: nowrap; }
@@ -373,3 +374,22 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .picker-foot .finish-btn { flex: 1; min-height: 3rem; }
 .finish-btn:disabled { opacity: .45; cursor: default; }
 .recipe-note { font-size: .82rem; color: var(--sub); margin: 0 0 6px; }
+
+/* げきむず（塗料を戻せないモード） */
+.btn.geki-btn { flex: none; }
+.btn.geki-btn[aria-pressed="true"] { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+.geki-only { display: none; }
+body.gekimuzu .geki-only { display: block; }
+.geki-note, .geki-score-note {
+  font-size: .82rem; color: var(--bad-ink); background: var(--bad-bg);
+  border: 1px solid var(--bad-line); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px;
+}
+.geki-score-note { margin: 0; }
+body.gekimuzu .score-body,
+body.gekimuzu #scoreToggle,
+body.gekimuzu #resetBtn,
+body.gekimuzu .guide-card,
+body.gekimuzu .paint-bulk .step[data-step^="-"] { display: none; }
+body.gekimuzu .paint-amt .step[data-step^="-"] { visibility: hidden; }
+body.gekimuzu .paint-slider-row input[type="range"] { cursor: default; opacity: .7; }
+.step:disabled { opacity: .4; cursor: default; }

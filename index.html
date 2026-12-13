@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=9" />
+    <link rel="stylesheet" href="style.css?v=10" />
   </head>
   <body class="score-hidden">
     <main>
@@ -35,6 +35,7 @@
           </div>
           <button type="button" class="btn image-btn" id="colorTargetBtn" aria-label="見本色を指定する（カラーコード・画像）" title="見本色を指定する（カラーコード・画像）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15.5" cy="8" r="1.3"/></svg><span>見本色を指定</span></button>
         </div>
+        <button type="button" class="btn geki-btn" id="gekimuzuBtn" aria-pressed="false" title="げきむず：入れた塗料は戻せない一発勝負">げきむず</button>
         <button type="button" class="btn icon-btn" id="newTargetBtn" aria-label="新しい見本にする" title="新しい見本にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
       </header>
 
@@ -78,6 +79,7 @@
           <div class="de-line">色差 ΔE<strong id="deVal">—</strong>（0 に近いほど見本に近い。2 以下なら目ではほぼ見分けがつきません）</div>
           <div class="best-line" id="bestLine">この見本でのベスト： まだ記録なし</div>
         </div>
+        <p class="geki-only geki-score-note">げきむずでは、判定するまで一致度はわかりません。見本と見比べて仕上げましょう。</p>
         <div class="result" id="resultPanel" hidden></div>
       </section>
 
@@ -87,6 +89,7 @@
           <h2>塗料パレット<span class="h2-sub">滴数で配合します</span></h2>
           <button type="button" class="btn" id="resetBtn">配合リセット</button>
         </div>
+        <p class="geki-only geki-note">げきむず：実際の調色と同じく、入れた塗料は戻せません。一致度とヒントは使えず、判定は 1 回だけです。</p>
         <div id="paintRows"></div>
         <div class="mixbar-wrap">
           <div class="mixbar" id="mixbar"></div>
@@ -95,7 +98,7 @@
       </section>
 
       <!-- 近づけるためのガイド（ヒント：既定では非表示） -->
-      <section class="card" aria-label="近づけるためのガイド">
+      <section class="card guide-card" aria-label="近づけるためのガイド">
         <div class="card-head">
           <h2>近づけるには<span class="h2-sub">ずれた理由と、足して直す次の一手</span></h2>
           <button type="button" class="btn" id="guideToggle" aria-expanded="false" aria-controls="guideBodyWrap">ヒントを見る</button>
@@ -147,13 +150,15 @@
       </footer>
     </main>
 
-    <script src="common.js?v=6"></script>
+    <script src="common.js?v=7"></script>
     <script>
       "use strict";
 
       /* ================= 状態 ================= */
       var state = {
         difficulty: "normal",
+        gekimuzu: false,    // 塗料を戻せないモード（URL の ?mode=gekimuzu と連動）
+        finished: false,    // げきむずで判定済み（それ以上は塗料を足せない）
         drops: { C: 0, M: 0, Y: 0, W: 0, K: 0 },
         target: null,       // { recipe, rgb, lab }
         bestDE: null
@@ -604,6 +609,7 @@
         PAINTS.forEach(function (p) {
           var slider = document.getElementById("slider-" + p.id);
           slider.addEventListener("input", function () {
+            if (state.gekimuzu) { render(); return; }  // げきむずでは無効（念のため値も戻す）
             state.drops[p.id] = parseInt(slider.value, 10) || 0;
             hideResult();
             render();
@@ -615,11 +621,17 @@
             var row = this.closest(".paint");
             var id = row.getAttribute("data-paint");
             var d = parseInt(this.getAttribute("data-step"), 10);
+            if (!canChange(d)) return;
             state.drops[id] = Math.max(0, Math.min(maxDropsOf(id), (state.drops[id] || 0) + d));
             hideResult();
             render();
           });
         }
+      }
+
+      /* げきむずでは減らせない。判定したあとは足すこともできない */
+      function canChange(delta) {
+        return !state.gekimuzu || (delta > 0 && !state.finished);
       }
 
       function render() {
@@ -662,7 +674,9 @@
         // 塗料コントロール同期
         PAINTS.forEach(function (p) {
           document.getElementById("drops-" + p.id).textContent = state.drops[p.id];
-          document.getElementById("slider-" + p.id).value = state.drops[p.id];
+          var slider = document.getElementById("slider-" + p.id);
+          slider.value = state.drops[p.id];
+          slider.disabled = state.gekimuzu;
           document.getElementById("share-" + p.id).textContent =
             total > 0 ? Math.round(share(state.drops, p.id) * 100) + "%" : "0%";
         });
@@ -679,7 +693,13 @@
           (total > 0 ? "（" + PAINTS.filter(function (p) { return state.drops[p.id] > 0; })
             .map(function (p) { return p.name + " " + state.drops[p.id]; }).join(" ／ ") + "）" : "");
 
-        buildGuide();
+        var stepBtns = document.getElementById("paintRows").querySelectorAll("[data-step]");
+        for (var i = 0; i < stepBtns.length; i++) stepBtns[i].disabled = !canChange(parseInt(stepBtns[i].getAttribute("data-step"), 10));
+        var finishBtn = document.getElementById("finishBtn");
+        finishBtn.disabled = state.finished;
+        finishBtn.textContent = state.finished ? "判定済み（↻ で次の見本へ）" : "これで完成（判定する）";
+
+        if (!state.gekimuzu) buildGuide();  // げきむずではヒントを出さない
       }
 
       /* ================= 判定 ================= */
@@ -700,6 +720,10 @@
         var dE = deltaE00(lab, state.target.lab);
         var t = state.target;
         var r = rankWithLimit(dE, t.recipe ? null : t.best.dE);
+        if (state.gekimuzu) {
+          state.finished = true;  // 一発勝負なので、判定したらそれ以上は足せない
+          render();
+        }
 
         var limitNote = t.recipe ? "" : '<br />この見本の再現の限界の目安は ΔE ' + t.best.dE.toFixed(1) + ' です';
         var recipeHtml = t.recipe
@@ -713,7 +737,7 @@
         panel.innerHTML =
           '<div class="result-head"><div class="rank">' + r.rank + '</div>' +
           '<div><div class="r-title">' + r.title + '</div>' +
-          '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%' + limitNote + '</div></div></div>' +
+          '<div class="r-sub">' + (state.gekimuzu ? 'げきむず ／ ' : '') + '色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%' + limitNote + '</div></div></div>' +
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
           '<a class="btn share-btn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
           recipeHtml;
@@ -723,10 +747,14 @@
       /* X の投稿画面の URL。リンク先はシェアした結果の専用ページ（result.html） */
       function shareIntentUrl(rank, dE) {
         var t = state.target;
-        var text = t.recipe
-          ? "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場"
-          : "模型調色道場の色の見本でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ色に挑戦してみて #模型調色道場";
-        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops);
+        var result = "ランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！";
+        var text = state.gekimuzu
+          ? "模型調色道場【げきむず】" + (t.recipe ? "" : "の色の見本") + "で" + result +
+            "入れた塗料は戻せない一発勝負。" + (t.recipe ? "同じ見本" : "同じ色") + "に挑戦してみて #模型調色道場"
+          : t.recipe
+            ? "模型調色道場で" + result + "同じ見本に挑戦してみて #模型調色道場"
+            : "模型調色道場の色の見本で" + result + "同じ色に挑戦してみて #模型調色道場";
+        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops, state.gekimuzu);
         return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 
@@ -734,6 +762,7 @@
         state.target = target;
         state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
         state.bestDE = null;
+        state.finished = false;
         updateDifficultyButtons();
         hideResult();
         render();
@@ -771,6 +800,14 @@
           btns[i].setAttribute("aria-pressed", on ? "true" : "false");
         }
       }
+      /* げきむず（塗料を戻せないモード）の切り替え。URL の ?mode=gekimuzu にも反映して、そのまま開き直せるようにする */
+      function setGekimuzu(on) {
+        state.gekimuzu = on;
+        document.body.classList.toggle("gekimuzu", on);
+        document.getElementById("gekimuzuBtn").setAttribute("aria-pressed", on ? "true" : "false");
+        var search = on ? "?mode=gekimuzu" : "";
+        if (location.search !== search) history.replaceState(null, "", location.pathname + search + location.hash);
+      }
       /* シェアされた URL で開かれたら、その見本で始める。成功したら true */
       function applySharedHash() {
         if (redirectLegacyShare("index.html")) return true;  // 旧版のリンクは v1/ へ
@@ -778,10 +815,11 @@
         if (!shared) return false;
         // ハッシュは消しておく（見本を変えたあとに古い URL が残らないように）
         history.replaceState(null, "", location.pathname + location.search);
+        setGekimuzu(shared.gekimuzu);  // シェアした人と同じモードで挑戦する
         var who = "";
         if (shared.mine) {
           var j = judge(targetOfShared(shared), shared.mine);
-          who = "シェアした人の結果はランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。";
+          who = "シェアした人の結果は" + (shared.gekimuzu ? "げきむずで" : "") + "ランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。";
         }
         if (!shared.target) {
           startColorTarget(shared.rgb, "シェアされた見本です", who + "同じ色に挑戦してみよう！");
@@ -795,6 +833,7 @@
 
       /* ================= 初期化 ================= */
       buildPaintRows();
+      setGekimuzu(/(?:^\?|&)mode=gekimuzu(?:&|$)/.test(location.search));
       if (!applySharedHash()) startTarget(genTarget());
       window.addEventListener("hashchange", applySharedHash);
 
@@ -821,6 +860,12 @@
         scoreToggleBtn.textContent = hidden ? "一致度を表示" : "一致度を隠す";
       });
       document.getElementById("newTargetBtn").addEventListener("click", newTarget);
+      // モードを変えたら最初から（配合の見本は新しい見本、色の見本は同じ色で）
+      document.getElementById("gekimuzuBtn").addEventListener("click", function () {
+        setGekimuzu(!state.gekimuzu);
+        if (state.target.recipe) newTarget();
+        else startTarget(state.target);
+      });
 
       /* ================= 見本色を指定する（カラーコード／画像） =================
          画像はファイル選択で読み込み、canvas に描いてピクセルを読むだけ。
@@ -1020,6 +1065,7 @@
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshStuck);
       refreshStuck();
       document.getElementById("resetBtn").addEventListener("click", function () {
+        if (state.gekimuzu) return;  // げきむずでは戻せない（ボタンも隠している）
         state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
         state.bestDE = null;
         hideResult();
