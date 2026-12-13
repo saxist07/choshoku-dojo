@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="見本の色に、シアン・マゼンタ・イエロー・ホワイト・ブラックの5色を混ぜて近づける、模型塗装の調色練習ゲーム。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="模型調色道場" />
+    <meta property="og:description" content="見本の色に、5色の塗料を混ぜて近づける模型塗装の調色練習ゲーム。" />
+    <meta property="og:url" content="https://saxist07.github.io/choshoku-dojo/" />
+    <meta property="og:image" content="https://saxist07.github.io/choshoku-dojo/ogp.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:," />
+    <title>模型調色道場（旧バージョン）</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
+    <link rel="stylesheet" href="style.css?v=2" />
+  </head>
+  <body class="score-hidden">
+    <main>
+      <!-- 旧バージョン（v1）: 出回っている旧シェアリンクのために凍結して残している。修正しない -->
+      <div class="card shared-banner" role="note">
+        <strong>旧バージョンです</strong>
+        <span>シェアされた結果に挑戦するために残している、混色の計算方法を更新する前のバージョンです。現在のバージョンとは色の混ざり方が違います。<a href="../index.html">新しいバージョンで遊ぶ</a></span>
+      </div>
+
+      <header class="app-header">
+        <h1>模型調色道場</h1>
+        <div class="header-controls">
+          <div class="seg" role="group" aria-label="難易度（選ぶと新しい見本になります）">
+            <button type="button" data-diff="easy" aria-pressed="false">かんたん</button>
+            <button type="button" data-diff="normal" aria-pressed="true">ふつう</button>
+            <button type="button" data-diff="hard" aria-pressed="false">むずかしい</button>
+          </div>
+          <button type="button" class="btn icon-btn" id="newTargetBtn" aria-label="新しい見本にする" title="新しい見本にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+        </div>
+      </header>
+
+      <!-- 見本と比較 -->
+      <section class="card compare-card" aria-label="見本との比較">
+        <div class="swatches">
+          <figure class="sw">
+            <div class="sw-box" id="targetBox"></div>
+            <figcaption>
+              <span class="sw-name">見本</span>
+            </figcaption>
+          </figure>
+          <figure class="sw">
+            <div class="sw-box empty" id="mineBox"><span class="empty-label" id="mineEmpty">まだ何も<br />混ぜていません</span></div>
+            <figcaption>
+              <span class="sw-name">あなたの調色</span>
+            </figcaption>
+          </figure>
+        </div>
+        <!-- 完成（判定結果は直下の一致度セクションに表示）。カードごと上部に固定される -->
+        <button type="button" class="finish-btn" id="finishBtn">これで完成（判定する）</button>
+      </section>
+
+      <!-- シェアされた URL で開いたときの案内 -->
+      <div class="card shared-banner" id="sharedBanner" role="status" hidden>
+        <strong>シェアされた見本です</strong>
+        <span id="sharedBannerText"></span>
+      </div>
+
+      <!-- 一致度と判定 -->
+      <section class="card" aria-label="一致度と判定">
+        <div class="card-head">
+          <h2>一致度<span class="h2-sub">見本との近さ</span></h2>
+          <button type="button" class="btn" id="scoreToggle" aria-expanded="false" aria-controls="scoreBody">一致度を表示</button>
+        </div>
+        <div class="score-body" id="scoreBody">
+          <div class="score-main">
+            <span class="score-num"><span id="scoreVal">0</span><small>%</small></span>
+          </div>
+          <div class="meter" role="img" aria-label="一致度のメーター"><div class="meter-fill" id="meterFill"></div></div>
+          <div class="de-line">色差 ΔE<strong id="deVal">—</strong>（0 に近いほど見本に近い。2 以下なら目ではほぼ見分けがつきません）</div>
+          <div class="best-line" id="bestLine">この見本でのベスト： まだ記録なし</div>
+        </div>
+        <div class="result" id="resultPanel" hidden></div>
+      </section>
+
+      <!-- 塗料パレット -->
+      <section class="card" aria-label="塗料パレット">
+        <div class="card-head">
+          <h2>塗料パレット<span class="h2-sub">滴数で配合します</span></h2>
+          <button type="button" class="btn" id="resetBtn">配合リセット</button>
+        </div>
+        <div id="paintRows"></div>
+        <div class="mixbar-wrap">
+          <div class="mixbar" id="mixbar"></div>
+          <div class="mixbar-total" id="mixTotal">合計 0 滴</div>
+        </div>
+      </section>
+
+      <!-- 近づけるためのガイド（ヒント：既定では非表示） -->
+      <section class="card" aria-label="近づけるためのガイド">
+        <div class="card-head">
+          <h2>近づけるには<span class="h2-sub">ずれた理由と、足して直す次の一手</span></h2>
+          <button type="button" class="btn" id="guideToggle" aria-expanded="false" aria-controls="guideBodyWrap">ヒントを見る</button>
+        </div>
+        <div id="guideBodyWrap" hidden>
+          <div id="guideBody"></div>
+        </div>
+      </section>
+
+      <!-- 注意書き -->
+      <footer class="fineprint">※ このアプリの混色は、実際の顔料に近い減法混色（反射率の幾何平均）で計算し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
+    </main>
+
+    <script src="common.js?v=1"></script>
+    <script>
+      "use strict";
+
+      /* ================= 状態 ================= */
+      var state = {
+        difficulty: "normal",
+        drops: { C: 0, M: 0, Y: 0, W: 0, K: 0 },
+        target: null,       // { recipe, rgb, lab }
+        bestDE: null
+      };
+
+      /* ================= 見本の生成 ================= */
+      function rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+      function pickN(arr, n) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+        }
+        return a.slice(0, n);
+      }
+      function genTarget() {
+        for (var attempt = 0; attempt < 80; attempt++) {
+          var recipe = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+          var primaries = ["C", "M", "Y"];
+          if (state.difficulty === "easy") {
+            pickN(primaries, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
+            if (Math.random() < 0.45) recipe.W = rnd(4, 14);
+          } else if (state.difficulty === "normal") {
+            pickN(primaries, rnd(2, 3)).forEach(function (id) { recipe[id] = rnd(5, 18); });
+            if (Math.random() < 0.55) recipe.W = rnd(3, 13);
+            if (Math.random() < 0.25) recipe.K = rnd(1, 3);
+          } else {
+            pickN(primaries, rnd(2, 3)).forEach(function (id) { recipe[id] = rnd(4, 17); });
+            if (Math.random() < 0.7) recipe.W = rnd(3, 12);
+            if (Math.random() < 0.55) recipe.K = rnd(1, 5);
+          }
+          var rgb = mixRGB(recipe);
+          var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+          if (lab.L < 16 || lab.L > 92) continue;
+          if (chroma(lab) > 88) continue;
+          // 単色チップそのものは避ける（少しは混色になるように）
+          if (totalDrops(recipe) < 6) continue;
+          return { recipe: recipe, rgb: rgb, lab: lab };
+        }
+        return targetFromRecipe({ C: 8, M: 0, Y: 10, W: 4, K: 0 });
+      }
+      /* ================= ガイド生成 ================= */
+      function simulate(drops, id, delta) {
+        var copy = {};
+        PAINTS.forEach(function (p) { copy[p.id] = drops[p.id] || 0; });
+        copy[id] = Math.max(0, Math.min(MAX_DROPS, copy[id] + delta));
+        var rgb = mixRGB(copy);
+        if (!rgb) return null;
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        return { drops: copy, rgb: rgb, lab: lab, dE: deltaE00(lab, state.target.lab) };
+      }
+
+      /* 足すだけの一手を探す（減らす手は作り直しになるので通常は出さない） */
+      function bestAddMoves(drops, curDE) {
+        var total = totalDrops(drops);
+        var baseStep = Math.max(2, Math.round(total * 0.12));
+        var candidates = [2, baseStep, baseStep * 2, Math.max(4, Math.round(total * 0.3))];
+        // 重複除去
+        var seen = {}, steps = [];
+        candidates.forEach(function (s) {
+          s = Math.max(1, Math.min(20, s));
+          if (!seen[s]) { seen[s] = true; steps.push(s); }
+        });
+        var moves = [];
+        PAINTS.forEach(function (p) {
+          var bestForPaint = null;
+          steps.forEach(function (step) {
+            if ((drops[p.id] || 0) + step > MAX_DROPS) return;
+            var add = simulate(drops, p.id, step);
+            if (!add) return;
+            var gain = curDE - add.dE;
+            if (!bestForPaint || gain > bestForPaint.gain) {
+              bestForPaint = { paint: p, delta: step, dE: add.dE, gain: gain };
+            }
+          });
+          if (bestForPaint) moves.push(bestForPaint);
+        });
+        moves.sort(function (a, b) { return b.gain - a.gain; });
+        return moves.filter(function (m) { return m.gain > 0.25; }).slice(0, 3);
+      }
+
+      /* 取り返しがつかないときの、作り直し用レシピ（減らす前提）を作る */
+      function buildRebuildRecipe(drops, lab, tLab) {
+        var recipe = {};
+        PAINTS.forEach(function (p) { recipe[p.id] = drops[p.id] || 0; });
+        var reasons = [];
+        var total = totalDrops(drops);
+        if (total === 0) return { recipe: recipe, reasons: reasons };
+        var kShare0 = share(drops, "K");
+        var wShare0 = share(drops, "W");
+        var dC0 = chroma(tLab) - chroma(lab);
+
+        if (kShare0 >= 0.08 && recipe.K > 1) {
+          var newK = Math.max(0, Math.min(1, Math.floor(recipe.K * 0.25)));
+          if (newK < recipe.K) {
+            reasons.push("ブラック " + recipe.K + "滴 → " + newK + "滴（黒は少量で十分くすみます）");
+            recipe.K = newK;
+          }
+        }
+        if (wShare0 >= 0.35 && recipe.W > 2) {
+          var newW = Math.max(2, Math.floor(recipe.W * 0.45));
+          if (newW < recipe.W) {
+            reasons.push("ホワイト " + recipe.W + "滴 → " + newW + "滴（白の入れすぎは彩度を落とします）");
+            recipe.W = newW;
+          }
+        }
+        var prim = ["C", "M", "Y"].filter(function (id) { return (drops[id] || 0) > 0; });
+        if (prim.length === 3 && dC0 > 3) {
+          // 配合量が一番少ない原色は主役ではないのに濁りだけ加えやすいので、それを抜く
+          var minId = prim[0];
+          prim.forEach(function (id) { if ((drops[id] || 0) < (drops[minId] || 0)) minId = id; });
+          var minPaint = paintById(minId);
+          if (recipe[minId] > 0) {
+            reasons.push(minPaint.name + " " + recipe[minId] + "滴 → 0滴（三原色が3色そろうと強く濁るため、主役でない1色を抜く）");
+            recipe[minId] = 0;
+          }
+        }
+        if (!reasons.length) {
+          // 汎用：全体を少し薄く作り直すのではなく、問題になりやすい黒・白を控えめに
+          if (recipe.K > 0) { reasons.push("ブラック " + recipe.K + "滴 → " + Math.max(0, recipe.K - 2) + "滴"); recipe.K = Math.max(0, recipe.K - 2); }
+        }
+        var rgb2 = mixRGB(recipe);
+        var dE2 = null;
+        if (rgb2) dE2 = deltaE00(rgbToLab(rgb2[0], rgb2[1], rgb2[2]), tLab);
+        return { recipe: recipe, reasons: reasons, dE: dE2 };
+      }
+
+      function buildGuide() {
+        var body = document.getElementById("guideBody");
+        var total = totalDrops(state.drops);
+
+        if (total === 0) {
+          // 最初の一手：単色で始めた場合の ΔE が一番小さい原色をすすめる
+          var best = null;
+          PAINTS.filter(function (p) { return p.id === "C" || p.id === "M" || p.id === "Y"; }).forEach(function (p) {
+            var trial = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+            trial[p.id] = 15;
+            var rgb = mixRGB(trial);
+            var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), state.target.lab);
+            if (!best || dE < best.dE) best = { paint: p, dE: dE };
+          });
+          body.innerHTML =
+            '<p class="guide-lead">まずは見本に一番近い原色から始めるのがコツです。この見本なら <strong>' +
+            escapeHtml(best.paint.name) + '</strong> から入るのが近道です。</p>' +
+            '<div class="moves"><button type="button" class="move" data-apply="' + best.paint.id + ':15">' +
+            '<span class="dot" style="background:' + best.paint.css + '"></span>' +
+            '<span class="move-main">' + escapeHtml(best.paint.name) + ' を 15 滴入れてみる<small>起点づくりにおすすめの一手</small></span>' +
+            '<span class="move-apply">この一手を実行</span></button></div>';
+          bindMoveButtons(body);
+          return;
+        }
+
+        var rgb = mixRGB(state.drops);
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        var tLab = state.target.lab;
+        var curDE = deltaE00(lab, tLab);
+        var dL = tLab.L - lab.L;
+        var dC = chroma(tLab) - chroma(lab);
+        var da = tLab.a - lab.a;
+        var db = tLab.b - lab.b;
+
+        var html = "";
+
+        if (curDE <= 1.5) {
+          html += '<p class="guide-lead"><strong>ほぼ一致しています！</strong> ΔE ' + curDE.toFixed(1) +
+            ' は目視ではほぼ見分けがつかないレベルです。「これで完成」を押しましょう。</p>';
+          body.innerHTML = html;
+          return;
+        }
+
+        /* ---- 取り返し判定：足すだけでは直せるか？ ---- */
+        var kShare = share(state.drops, "K");
+        var wShare = share(state.drops, "W");
+        var cShare = share(state.drops, "C"), mShare = share(state.drops, "M"), yShare = share(state.drops, "Y");
+        var addMoves = bestAddMoves(state.drops, curDE);
+        var bestAddGain = addMoves.length ? addMoves[0].gain : 0;
+        var blackSevere = (kShare >= 0.22 && curDE > 6) || (kShare >= 0.12 && dC > 6 && curDE > 6);
+        var tripleSevere = cShare >= 0.10 && mShare >= 0.10 && yShare >= 0.10 && dC > 8 && curDE > 9;
+        var whiteSevere = wShare >= 0.52 && dC > 6 && curDE > 9;
+        var chromaCollapsed = dC > 14 && curDE > 11;
+        var stuck = curDE > 9 && bestAddGain < 0.6 && (kShare >= 0.08 || (cShare > 0 && mShare > 0 && yShare > 0) || wShare >= 0.35);
+        var irrecoverable = blackSevere || tripleSevere || whiteSevere || chromaCollapsed || stuck;
+        // 作り直しレシピが今より良くならない（同じ配合・悪化・空）なら、作り直しは勧めない
+        var rebuild = irrecoverable ? buildRebuildRecipe(state.drops, lab, tLab) : null;
+        if (irrecoverable && (rebuild.dE === null || rebuild.dE >= curDE)) irrecoverable = false;
+
+        /* ---- 方向の分析（Lab差分から） ---- */
+        var summary = [];
+        if (dL > 3) summary.push("全体に暗すぎます");
+        else if (dL < -3) summary.push("全体に明るすぎます");
+        if (dC > 4) summary.push("鮮やかさが足りず、くすんでいます");
+        else if (dC < -4) summary.push("鮮やかすぎて派手です");
+        if (da > 4) summary.push("赤みが足りません");
+        else if (da < -4) summary.push("赤みが強すぎます");
+        if (db > 4) summary.push("黄みが足りません");
+        else if (db < -4) summary.push("黄みが強すぎます（青寄り）");
+        var summaryHtml = "";
+        if (summary.length) {
+          summaryHtml = '<p class="guide-lead">今の色は、' + summary.join("。") + '。</p>';
+        } else {
+          summaryHtml = '<p class="guide-lead">方向は合っています。あとは足しながら微調整して ΔE ' + curDE.toFixed(1) + ' を詰めていきましょう。</p>';
+        }
+
+        /* ===== 取り返しがつかない場合：作り直し前提の減らすレシピ ===== */
+        if (irrecoverable) {
+          var cause = "濁りが強すぎます";
+          if (blackSevere) cause = "黒が多すぎて、色が死んでいます（配合の " + Math.round(kShare * 100) + "%が黒）";
+          else if (tripleSevere) cause = "三原色が3色そろって、強く濁っています";
+          else if (whiteSevere) cause = "白が多すぎて、色が洗い流されたように薄くなっています（配合の " + Math.round(wShare * 100) + "%が白）";
+          else if (chromaCollapsed) cause = "彩度が大きく落ちて、濁りが強すぎます";
+          html += '<div class="alert bad"><span class="alert-title">⚠ このまま足しても取り返しがつきにくい状態です</span>' +
+            cause + '。作った調色に何を足しても、濁りの原因そのものは薄まらず、ΔEはほとんど下がりません（足すだけの最善手でも改善は約 ' + bestAddGain.toFixed(1) + ' どまり）。ここだけは例外として、作り直しを前提にしたレシピを出します。</div>';
+          html += summaryHtml;
+          html += '<div class="moves-title">作り直すならこの配合で（今の配合から減らす）</div>';
+          if (rebuild.reasons.length) {
+            html += '<ul class="dir-list">';
+            rebuild.reasons.forEach(function (r) {
+              html += '<li><span class="dir-key">減らす</span><span>' + escapeHtml(r) + '</span></li>';
+            });
+            html += "</ul>";
+          }
+          var recipeText = PAINTS.filter(function (p) { return rebuild.recipe[p.id] > 0; })
+            .map(function (p) { return p.name + " " + rebuild.recipe[p.id] + "滴"; }).join(" ／ ");
+          if (!recipeText) recipeText = "（該当なし）";
+          html += '<p class="guide-lead" style="font-size:.9rem">作り直し配合： <strong>' + escapeHtml(recipeText) + '</strong>' +
+            (rebuild.dE !== null ? '<br />この配合から始め直すと ΔE は約 ' + rebuild.dE.toFixed(1) + ' からのスタートになります（今は ' + curDE.toFixed(1) + '）。そこからは「足す」調整で追い込めます。' : '') + '</p>';
+          html += '<div class="moves"><button type="button" class="move" id="rebuildApplyBtn">' +
+            '<span class="move-main">この作り直し配合に置き換える<small>今の調色はリセットされます。実塗料では新しい調色カップで作り直してください</small></span>' +
+            '<span class="move-apply">作り直す</span></button></div>';
+          html += '<p class="guide-empty" style="margin-top:10px">作り直したくない場合は、下の「足すだけの一手」が今できる最善です。ただし濁りは残りやすいので、近づけきれない前提で進めてください。</p>';
+          if (addMoves.length) {
+            html += '<div class="moves-title" style="margin-top:12px">足すだけなら（次善策）</div><div class="moves">';
+            addMoves.slice(0, 2).forEach(function (m) {
+              var ex = m.paint.id === "K" ? "<small>黒は少量でも強くくすむので、入れすぎに注意</small>" : (m.paint.id === "W" ? "<small>明るくなりますが、彩度は少し下がります</small>" : "");
+              html += '<button type="button" class="move" data-apply="' + m.paint.id + ":" + m.delta + '">' +
+                '<span class="dot" style="background:' + m.paint.css + '"></span>' +
+                '<span class="move-main">' + m.paint.name + ' を足す（+' + m.delta + ' 滴）' + ex + '</span>' +
+                '<span class="move-de">ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1) + '</span>' +
+                '<span class="move-apply">実行</span></button>';
+            });
+            html += "</div>";
+          }
+          body.innerHTML = html;
+          bindMoveButtons(body);
+          var rbBtn = document.getElementById("rebuildApplyBtn");
+          if (rbBtn) {
+            rbBtn.addEventListener("click", function () {
+              PAINTS.forEach(function (p) { state.drops[p.id] = rebuild.recipe[p.id] || 0; });
+              hideResult();
+              render();
+            });
+          }
+          return;
+        }
+
+        /* ===== 通常時：警告も一手もすべて「足す」で解決する ===== */
+        var blackTooMuch = (kShare >= 0.10 && dC > 4) || kShare >= 0.14;
+        if (blackTooMuch) {
+          html += '<div class="alert warn"><span class="alert-title">⚠ 黒が多めです（配合の ' +
+            Math.round(kShare * 100) + '%）</span>' +
+            '黒は入れれば入れるほどくすみます。ただし今の段階なら作り直さなくて大丈夫です。黒以外の色を足していくと全体の量が増えて黒の割合が下がり、くすみが薄まります。これ以上黒は足さないでください。暗くしたいときは、黒ではなく補色（反対色）の原色を少し足す方が、くすまずに暗くできます。</div>';
+        }
+        if (cShare >= 0.08 && mShare >= 0.08 && yShare >= 0.08 && dC > 3) {
+          html += '<div class="alert warn"><span class="alert-title">三原色が3色入って少し濁っています</span>' +
+            'シアン・マゼンタ・イエローを全部混ぜると濁りやすいです。今入っている色を減らす必要はありません。見本の主役になっている2色を多めに足して割合をそちらへ寄せると、3色目の影響が薄まって色が澄んできます。主役でない原色はこれ以上足さないでください。</div>';
+        }
+        if (wShare >= 0.35 && dC > 4) {
+          html += '<div class="alert warn"><span class="alert-title">白が多めでパステル寄りになっています（配合の ' +
+            Math.round(wShare * 100) + '%）</span>' +
+            '白は明るくする代わりに彩度を下げます。作り直さずに直すなら、鮮やかな原色を足して全体を濃くすることです。量が増える分、白の割合が下がって鮮やかさが戻ります。白をさらに足しても鮮やかにはなりません。</div>';
+        }
+
+        html += summaryHtml;
+
+        var dirs = [];
+        if (Math.abs(dL) > 2) {
+          dirs.push({ key: "明るさ", text: dL > 0
+            ? "見本より暗いです（明度 " + fmtSigned(dL) + " 不足）。今の色にホワイトを足して明るくしましょう。"
+            : "見本より明るいです（明度 " + fmtSigned(-dL) + " 過多）。白を抜くのではなく、原色を足して濃くすることで白の割合を下げ、明るさを抑えましょう。" });
+        }
+        if (Math.abs(dC) > 3) {
+          dirs.push({ key: "彩度", text: dC > 0
+            ? "見本よりくすんでいます（彩度 " + fmtSigned(dC) + " 不足）。鮮やかな原色を足して色を強くしましょう。白と黒はこれ以上足さない方が澄みます。"
+            : "見本より鮮やかすぎます（彩度 " + fmtSigned(-dC) + " 過多）。ホワイトを足して薄めるか、補色を少し足して落ち着かせましょう（どちらも足す操作です）。" });
+        }
+        var hueParts = [];
+        if (da > 3) hueParts.push("マゼンタやイエローを足して赤みを強める");
+        else if (da < -3) hueParts.push("シアンを足して赤みを抑える");
+        if (db > 3) hueParts.push("イエローを足して黄みを強める");
+        else if (db < -3) hueParts.push("シアンやマゼンタを足して黄みを抑え、青寄りにする");
+        if (hueParts.length) dirs.push({ key: "色み", text: hueParts.join("／") + "方向へ、足して寄せていきましょう。" });
+
+        if (dirs.length) {
+          html += '<ul class="dir-list">';
+          dirs.forEach(function (d) {
+            html += '<li><span class="dir-key">' + d.key + '</span><span>' + d.text + '</span></li>';
+          });
+          html += "</ul>";
+        }
+
+        /* ---- 次の一手：足すだけ（シミュレーションで ΔE が下がる順） ---- */
+        var moves = addMoves;
+        if (moves.length) {
+          html += '<div class="moves-title">次の一手 ― 今の調色に足すだけ（押すとそのまま反映されます）</div><div class="moves">';
+          moves.forEach(function (m) {
+            var label = m.paint.name + " を足す（+" + m.delta + " 滴）";
+            var extra = "";
+            if (m.paint.id === "K") extra = "<small>黒は少量でも強くくすむので、入れすぎに注意</small>";
+            else if (m.paint.id === "W") extra = "<small>明るくなりますが、彩度は少し下がります</small>";
+            else if (m.paint.id === "C" || m.paint.id === "M" || m.paint.id === "Y") extra = "<small>足すことで他の色の割合が下がり、全体のバランスが寄ります</small>";
+            html += '<button type="button" class="move" data-apply="' + m.paint.id + ":" + m.delta + '">' +
+              '<span class="dot" style="background:' + m.paint.css + '"></span>' +
+              '<span class="move-main">' + label + extra + '</span>' +
+              '<span class="move-de">ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1) + '</span>' +
+              '<span class="move-apply">実行</span></button>';
+          });
+          html += "</div>";
+          html += '<p class="guide-empty" style="margin-top:8px">ヒントはすべて「今の調色に足す」前提です。塗料は一度混ぜたら減らせないので、減らす指示は出しません。</p>';
+        } else {
+          html += '<p class="guide-empty">足すだけでは大きくは動きません。1〜2滴ずつ原色を足して ΔE の変化を見ながら微調整しましょう。大きく足すと行き過ぎやすい段階です。</p>';
+        }
+
+        body.innerHTML = html;
+        bindMoveButtons(body);
+      }
+      function fmtSigned(v) { return (v > 0 ? "+" : "") + v.toFixed(0); }
+      function bindMoveButtons(scope) {
+        var btns = scope.querySelectorAll("[data-apply]");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            var parts = this.getAttribute("data-apply").split(":");
+            var id = parts[0], delta = parseInt(parts[1], 10);
+            var cur = state.drops[id] || 0;
+            if (delta > 0 && cur === 0 && totalDrops(state.drops) === 0) {
+              state.drops[id] = Math.min(MAX_DROPS, delta);
+            } else {
+              state.drops[id] = Math.max(0, Math.min(MAX_DROPS, cur + delta));
+            }
+            hideResult();
+            render();
+          });
+        }
+      }
+
+      /* ================= 描画 ================= */
+      function buildPaintRows() {
+        var wrap = document.getElementById("paintRows");
+        var html = "";
+        PAINTS.forEach(function (p) {
+          html +=
+            '<div class="paint" data-paint="' + p.id + '">' +
+              '<div class="paint-head">' +
+                '<span class="chip" style="background:' + p.css + '"></span>' +
+                '<div class="paint-names"><div class="paint-name">' + p.name + '</div>' +
+                '<div class="paint-sub">' + p.sub + '</div></div>' +
+                '<div class="paint-amt">' +
+                  '<button type="button" class="step" data-step="-1" aria-label="' + p.name + 'を1滴減らす">−</button>' +
+                  '<span class="drops" id="drops-' + p.id + '">0</span><span class="drops-unit">滴</span>' +
+                  '<button type="button" class="step" data-step="1" aria-label="' + p.name + 'を1滴足す">＋</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="paint-slider-row">' +
+                '<input type="range" min="0" max="' + MAX_DROPS + '" step="1" value="0" id="slider-' + p.id +
+                  '" style="--pc:' + p.css + '" aria-label="' + p.name + 'の滴数" />' +
+                '<span class="share" id="share-' + p.id + '">0%</span>' +
+              '</div>' +
+            '</div>';
+        });
+        wrap.innerHTML = html;
+
+        PAINTS.forEach(function (p) {
+          var slider = document.getElementById("slider-" + p.id);
+          slider.addEventListener("input", function () {
+            state.drops[p.id] = parseInt(slider.value, 10) || 0;
+            hideResult();
+            render();
+          });
+        });
+        var steps = wrap.querySelectorAll("[data-step]");
+        for (var i = 0; i < steps.length; i++) {
+          steps[i].addEventListener("click", function () {
+            var row = this.closest(".paint");
+            var id = row.getAttribute("data-paint");
+            var d = parseInt(this.getAttribute("data-step"), 10);
+            state.drops[id] = Math.max(0, Math.min(MAX_DROPS, (state.drops[id] || 0) + d));
+            hideResult();
+            render();
+          });
+        }
+      }
+
+      function render() {
+        // 見本
+        var t = state.target;
+        document.getElementById("targetBox").style.background = "rgb(" + t.rgb.join(",") + ")";
+
+        // 自分の色
+        var total = totalDrops(state.drops);
+        var mineBox = document.getElementById("mineBox");
+        var deVal = document.getElementById("deVal");
+        var scoreVal = document.getElementById("scoreVal");
+        var meterFill = document.getElementById("meterFill");
+
+        if (total === 0) {
+          mineBox.classList.add("empty");
+          mineBox.style.background = "";
+          document.getElementById("mineEmpty").style.display = "flex";
+          deVal.textContent = "—";
+          scoreVal.textContent = "0";
+          meterFill.style.width = "0%";
+        } else {
+          var rgb = mixRGB(state.drops);
+          var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+          var dE = deltaE00(lab, t.lab);
+          mineBox.classList.remove("empty");
+          document.getElementById("mineEmpty").style.display = "none";
+          mineBox.style.background = "rgb(" + rgb.join(",") + ")";
+          deVal.textContent = dE.toFixed(1);
+          var sc = scoreFromDE(dE);
+          scoreVal.textContent = sc;
+          meterFill.style.width = sc + "%";
+          meterFill.style.background = meterColor(dE);
+          if (state.bestDE === null || dE < state.bestDE) state.bestDE = dE;
+        }
+        document.getElementById("bestLine").textContent = state.bestDE === null
+          ? "この見本でのベスト： まだ記録なし"
+          : "この見本でのベスト： ΔE " + state.bestDE.toFixed(1) + "（一致度 " + scoreFromDE(state.bestDE) + "%）";
+
+        // 塗料コントロール同期
+        PAINTS.forEach(function (p) {
+          document.getElementById("drops-" + p.id).textContent = state.drops[p.id];
+          document.getElementById("slider-" + p.id).value = state.drops[p.id];
+          document.getElementById("share-" + p.id).textContent =
+            total > 0 ? Math.round(share(state.drops, p.id) * 100) + "%" : "0%";
+        });
+
+        // 配合バー
+        var bar = document.getElementById("mixbar");
+        var barHtml = "";
+        PAINTS.forEach(function (p) {
+          var pct = total > 0 ? share(state.drops, p.id) * 100 : 0;
+          barHtml += '<div style="width:' + pct + '%;background:' + p.css + '"></div>';
+        });
+        bar.innerHTML = barHtml;
+        document.getElementById("mixTotal").textContent = "合計 " + total + " 滴" +
+          (total > 0 ? "（" + PAINTS.filter(function (p) { return state.drops[p.id] > 0; })
+            .map(function (p) { return p.name + " " + state.drops[p.id]; }).join(" ／ ") + "）" : "");
+
+        buildGuide();
+      }
+
+      /* ================= 判定 ================= */
+      function hideResult() {
+        document.getElementById("resultPanel").hidden = true;
+      }
+      function showResult() {
+        var total = totalDrops(state.drops);
+        var panel = document.getElementById("resultPanel");
+        if (total === 0) {
+          panel.hidden = false;
+          panel.innerHTML = '<p class="guide-lead" style="margin:0">まだ何も混ぜていません。塗料を足してから判定しましょう。</p>';
+          panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          return;
+        }
+        var rgb = mixRGB(state.drops);
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        var dE = deltaE00(lab, state.target.lab);
+        var r = rankFor(dE);
+
+        panel.hidden = false;
+        panel.innerHTML =
+          '<div class="result-head"><div class="rank">' + r.rank + '</div>' +
+          '<div><div class="r-title">' + r.title + '</div>' +
+          '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%</div></div></div>' +
+          '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
+          '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
+          recipeCompareHtml("あなたの配合", state.drops, rgb, state.target.recipe, state.target.rgb) + '</div>';
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      /* X の投稿画面の URL。リンク先はシェアした結果の専用ページ（result.html） */
+      function shareIntentUrl(rank, dE) {
+        var text = "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場";
+        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, state.target.recipe, state.drops);
+        return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
+      }
+
+      function startTarget(target) {
+        state.target = target;
+        state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+        state.bestDE = null;
+        hideResult();
+        render();
+      }
+      function newTarget() {
+        document.getElementById("sharedBanner").hidden = true;
+        startTarget(genTarget());
+      }
+      function updateDifficultyButtons() {
+        var btns = document.querySelectorAll(".seg button");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-diff") === state.difficulty ? "true" : "false");
+        }
+      }
+      /* シェアされた URL で開かれたら、その見本で始める。成功したら true */
+      function applySharedHash() {
+        var shared = parseShareHash(location.hash);
+        if (!shared) return false;
+        // ハッシュは消しておく（見本を変えたあとに古い URL が残らないように）
+        history.replaceState(null, "", location.pathname + location.search);
+        state.difficulty = shared.difficulty;
+        updateDifficultyButtons();
+        var text = "同じ見本に挑戦してみよう！";
+        if (shared.mine) {
+          var j = judge(shared.target, shared.mine);
+          text = "シェアした人の結果はランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。" + text;
+        }
+        document.getElementById("sharedBannerText").textContent = text;
+        document.getElementById("sharedBanner").hidden = false;
+        startTarget(targetFromRecipe(shared.target));
+        return true;
+      }
+
+      /* ================= 初期化 ================= */
+      buildPaintRows();
+      if (!applySharedHash()) startTarget(genTarget());
+      window.addEventListener("hashchange", applySharedHash);
+
+      var segBtns = document.querySelectorAll(".seg button");
+      for (var i = 0; i < segBtns.length; i++) {
+        segBtns[i].addEventListener("click", function () {
+          state.difficulty = this.getAttribute("data-diff");
+          updateDifficultyButtons();
+          newTarget();
+        });
+      }
+      var guideToggleBtn = document.getElementById("guideToggle");
+      guideToggleBtn.addEventListener("click", function () {
+        var wrap = document.getElementById("guideBodyWrap");
+        var open = wrap.hidden;
+        wrap.hidden = !open;
+        guideToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        guideToggleBtn.textContent = open ? "ヒントを閉じる" : "ヒントを見る";
+      });
+      var scoreToggleBtn = document.getElementById("scoreToggle");
+      scoreToggleBtn.addEventListener("click", function () {
+        var hidden = document.body.classList.toggle("score-hidden");
+        scoreToggleBtn.setAttribute("aria-expanded", hidden ? "false" : "true");
+        scoreToggleBtn.textContent = hidden ? "一致度を表示" : "一致度を隠す";
+      });
+      document.getElementById("newTargetBtn").addEventListener("click", newTarget);
+
+      /* 見本カードが上部に固定されている間は小さく表示する。
+         縮んだ分（shrinkDelta）だけ下の要素がずれないよう margin-bottom で補い、
+         切り替えは「縮んだカードの直下に次の要素が来る位置」で行う。
+         こうすると切り替えの瞬間に空白が出ず、表示が跳ねない */
+      var compareCard = document.querySelector(".compare-card");
+      var appHeader = document.querySelector(".app-header");
+      var mainGap = parseFloat(getComputedStyle(document.querySelector("main")).rowGap) || 0;
+      var stickyTop = parseFloat(getComputedStyle(compareCard).top) || 0;
+      var shrinkDelta = 0;
+      function measureShrink() {
+        // 通常表示と縮小表示の高さの差を測る（同期処理なので画面には出ない）
+        var fullH = compareCard.offsetHeight;
+        compareCard.classList.add("is-stuck");
+        shrinkDelta = fullH - compareCard.offsetHeight;
+        compareCard.classList.remove("is-stuck");
+      }
+      function setStuck(stuck) {
+        if (stuck === compareCard.classList.contains("is-stuck")) return;
+        compareCard.classList.toggle("is-stuck", stuck);
+        compareCard.style.marginBottom = stuck ? shrinkDelta + "px" : "";
+      }
+      function updateStuck() {
+        // カード本来の位置（ヘッダー直下）が、縮む分だけ固定位置より上に来たら縮小
+        setStuck(appHeader.getBoundingClientRect().bottom + mainGap + shrinkDelta < stickyTop);
+      }
+      function refreshStuck() {
+        // 中身の高さが変わったときは、差分を測り直す
+        setStuck(false);
+        measureShrink();
+        // 判定結果へスクロールしたとき、固定中の（縮んだ）見本カードに隠れないようにする
+        document.getElementById("resultPanel").style.scrollMarginTop =
+          (stickyTop + compareCard.offsetHeight - shrinkDelta + mainGap) + "px";
+        updateStuck();
+      }
+      window.addEventListener("scroll", updateStuck, { passive: true });
+      window.addEventListener("resize", refreshStuck);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshStuck);
+      refreshStuck();
+      document.getElementById("resetBtn").addEventListener("click", function () {
+        state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+        state.bestDE = null;
+        hideResult();
+        render();
+      });
+      document.getElementById("finishBtn").addEventListener("click", showResult);
+    </script>
+    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6ca87d825a324f268bdc021ebf103838"}'></script><!-- End Cloudflare Web Analytics -->
+  </body>
+</html>

@@ -41,29 +41,35 @@ function linearToSrgb(v) {
   var s = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
   return Math.round(s * 255);
 }
-// 各塗料の反射率（線形RGB、下限を設けて完全な潰れを防ぐ）
+// 各塗料の反射率（線形RGB、下限を設けて完全な潰れを防ぐ）と、Kubelka-Munk の K/S（吸収と散乱の比）
+function ksFromReflectance(r) { return (1 - r) * (1 - r) / (2 * r); }
+function reflectanceFromKs(ks) { return 1 + ks - Math.sqrt(ks * ks + 2 * ks); }
 PAINTS.forEach(function (p) {
-  p.ref = p.chip.map(function (v) { return Math.max(srgbToLinear(v), 0.02); });
-  p.logRef = p.ref.map(function (v) { return Math.log(v); });
+  p.ref = p.chip.map(function (v) { return Math.max(srgbToLinear(v), 0.01); });
+  p.ks = p.ref.map(ksFromReflectance);
 });
 function paintById(id) {
   for (var i = 0; i < PAINTS.length; i++) if (PAINTS[i].id === id) return PAINTS[i];
   return null;
 }
 
-/* 減法混色：反射率の重み付き幾何平均 */
+/* 減法混色（Kubelka-Munk の単一定数モデル）：
+   R / G / B の各チャンネルで、塗料の K/S を滴数で加重平均し、反射率に戻す。
+   よく吸収する顔料ほど混色全体を強く暗くするので、実際の塗料に近い
+   （三原色を等量混ぜると黒に近づき、黒は少量でも強く効く）。
+   1 色だけなら元のチップ色に戻る。 */
 function mixRGB(drops) {
   var total = 0, i;
   for (i = 0; i < PAINTS.length; i++) total += drops[PAINTS[i].id] || 0;
   if (total <= 0) return null;
   var out = [];
   for (var ch = 0; ch < 3; ch++) {
-    var s = 0;
+    var ks = 0;
     for (i = 0; i < PAINTS.length; i++) {
       var d = drops[PAINTS[i].id] || 0;
-      if (d > 0) s += d * PAINTS[i].logRef[ch];
+      if (d > 0) ks += d * PAINTS[i].ks[ch];
     }
-    out.push(linearToSrgb(Math.exp(s / total)));
+    out.push(linearToSrgb(reflectanceFromKs(ks / total)));
   }
   return out;
 }
@@ -176,14 +182,14 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb) {
 /* ================= 結果のシェア =================
    URL のハッシュに「難易度・見本の配合・シェアした人の配合」を難読化して入れる。
    例: result.html#r=XXXXXXXXXXXXXXXXXX （ゲーム画面への挑戦リンクも index.html#r=… で同じ形式）
-   中身（13 バイト）: [版=1, 難易度, 見本の滴数×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
+   中身（13 バイト）: [版, 難易度, 見本の滴数×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
    これを固定キーとの XOR（直前の出力も混ぜる）で見えにくくし、URL 用の Base64 にする。
    答えが URL から一目で読めないようにするための難読化で、暗号ではない（ソースを読めば復元できる）。
    ΔE とランクは配合から計算し直すので URL には入れない。 */
 var SITE_URL = "https://saxist07.github.io/choshoku-dojo/";
 var DIFFICULTIES = ["easy", "normal", "hard"];
 var DIFFICULTY_LABELS = { easy: "かんたん", normal: "ふつう", hard: "むずかしい" };
-var SHARE_VERSION = 1;
+var SHARE_VERSION = 2;  // 1: 旧計算（v1/ に凍結）、2: Kubelka-Munk
 var SHARE_KEY = [0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a, 0x7c, 0x15, 0xf3, 0x9c, 0xc0, 0x60, 0x5c];
 function siteBaseUrl() {
   // ローカル（file://）で開いているときも公開 URL で共有する
@@ -215,8 +221,8 @@ function dropsFrom(bytes, offset) {
   }
   return recipe;
 }
-/* 不正な値（形式違い・改変・範囲外）は null。シェアした人の配合は省略可（mine: null） */
-function parseShareHash(hash) {
+/* #r= を復号してバイト列にする。形式違い・改変（チェックサム不一致）は null */
+function decodeShareBytes(hash) {
   var m = /^#r=([A-Za-z0-9_-]{18})$/.exec(hash || "");
   if (!m) return null;
   var raw;
@@ -233,7 +239,19 @@ function parseShareHash(hash) {
     prev = c;
   }
   if (shareChecksum(bytes.slice(0, -1)) !== bytes[bytes.length - 1]) return null;
-  if (bytes[0] !== SHARE_VERSION) return null;
+  return bytes;
+}
+/* 旧版（版 1）のシェアリンクなら、凍結した v1/ の同じページへ転送する。転送したら true */
+function redirectLegacyShare(page) {
+  var bytes = decodeShareBytes(location.hash);
+  if (!bytes || bytes[0] !== 1) return false;
+  location.replace("v1/" + page + location.hash);
+  return true;
+}
+/* 不正な値（形式違い・改変・範囲外・別の版）は null。シェアした人の配合は省略可（mine: null） */
+function parseShareHash(hash) {
+  var bytes = decodeShareBytes(hash);
+  if (!bytes || bytes[0] !== SHARE_VERSION) return null;
   var difficulty = DIFFICULTIES[bytes[1]];
   if (!difficulty) return null;
   var n = PAINTS.length;
