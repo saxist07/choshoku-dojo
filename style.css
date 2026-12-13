@@ -338,6 +338,8 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .picker-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 #pickerLoupe { width: 64px; height: 64px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); image-rendering: pixelated; flex: none; }
 .picker-swatch { width: 64px; height: 64px; border-radius: 8px; border: 1px solid rgba(0,0,0,.18); background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 16px 16px; flex: none; }
+.picker-picked { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.picker-hex { font-size: .74rem; color: var(--sub); font-variant-numeric: tabular-nums; letter-spacing: .03em; min-height: 1.2em; }
 .picker-foot .finish-btn { flex: 1; min-height: 3rem; }
 .finish-btn:disabled { opacity: .45; cursor: default; }
 .recipe-note { font-size: .82rem; color: var(--sub); margin: 0 0 6px; }

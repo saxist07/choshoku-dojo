@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body class="score-hidden">
     <main>
@@ -116,7 +116,10 @@
         <div class="picker-stage"><canvas id="pickerCanvas" aria-label="読み込んだ画像。タップした場所の色を見本にします"></canvas></div>
         <div class="picker-foot">
           <canvas id="pickerLoupe" width="96" height="96" aria-hidden="true"></canvas>
-          <div class="picker-swatch" id="pickerSwatch" aria-hidden="true"></div>
+          <div class="picker-picked">
+            <div class="picker-swatch" id="pickerSwatch" aria-hidden="true"></div>
+            <span class="picker-hex" id="pickerHex" aria-live="polite"></span>
+          </div>
           <button type="button" class="finish-btn" id="pickerOk" disabled>この色で始める</button>
         </div>
       </dialog>
@@ -822,6 +825,7 @@
         pickerCanvas.height = 0;
         pickerLoupe.getContext("2d").clearRect(0, 0, pickerLoupe.width, pickerLoupe.height);
         document.getElementById("pickerSwatch").style.background = "";
+        document.getElementById("pickerHex").textContent = "";
         document.getElementById("pickerOk").disabled = true;
         document.getElementById("pickerError").hidden = true;
         imageInput.value = "";
@@ -877,6 +881,8 @@
         ctx.lineWidth = Math.max(1, Math.round(mark / 8));
         ctx.beginPath(); ctx.arc(x, y, mark + ctx.lineWidth * 2, 0, Math.PI * 2); ctx.stroke();
         document.getElementById("pickerSwatch").style.background = "rgb(" + picker.rgb.join(",") + ")";
+        // 自分の画像から選んだ色なので、ここではカラーコードを見せてよい（調色中の見本カードには出さない）
+        document.getElementById("pickerHex").textContent = toHex(picker.rgb);
         document.getElementById("pickerOk").disabled = false;
       }
       var picking = false;
