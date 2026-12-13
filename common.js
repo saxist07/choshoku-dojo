@@ -210,6 +210,18 @@ function rankFor(dE) {
   return { rank: "D", title: "まだ差があります", comment: "ヒントを確認してください。通常は今の色に足して直せますが、濁りが取り返しがつかない場合は作り直しレシピが出ます。" };
 }
 
+/* 色の見本（5 色で再現しきれない色）で、作れる限界の近くまで来たときは「限界に到達」として伝える。
+   ランクの文字は ΔE の値のまま。limitDE: 再現の限界 ΔE（配合の見本なら null） */
+var LIMIT_MARGIN = 0.5;
+function rankWithLimit(dE, limitDE) {
+  var r = rankFor(dE);
+  if (limitDE == null || limitDE <= 2 || dE > limitDE + LIMIT_MARGIN) return r;
+  return {
+    rank: r.rank, reached: true, title: "再現の限界に到達！",
+    comment: "この見本は 5 色の塗料では再現しきれない色です（作れる限界は ΔE " + limitDE.toFixed(1) + "）。あなたの調色は、その限界まで近づいています。"
+  };
+}
+
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, function (c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];

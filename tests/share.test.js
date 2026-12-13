@@ -292,6 +292,27 @@ Object.assign(tests, {
     assert.deepStrictEqual(shared.rgb, [233, 190, 160]);
     assert.deepStrictEqual(shared.mine, { C: 0, M: 1, Y: 3, W: 60, K: 0 });
   },
+  "色の見本: 再現の限界まで近づけたら「再現の限界に到達！」と出す（ランクの文字は ΔE のまま）"() {
+    // #FFF はホワイト単色（ΔE 2.4）が限界。ホワイトだけで判定するとランク A ＋ 限界に到達
+    let r = load(indexScript, api.buildShareHash(null, { rgb: [255, 255, 255] }), IDX);
+    r.api.state.drops = { C: 0, M: 0, Y: 0, W: 10, K: 0 };
+    r.api.showResult();
+    let html = r.els.resultPanel.innerHTML;
+    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界は ΔE 2.4"));
+    // 限界から遠いときは普通の結果
+    r.api.state.drops = { C: 0, M: 0, Y: 1, W: 10, K: 0 };
+    r.api.showResult();
+    assert.ok(!r.els.resultPanel.innerHTML.includes("再現の限界に到達"));
+    // 配合の見本（限界 0）では出ない
+    r = load(indexScript, api.buildShareHash("easy", T), IDX);
+    r.api.state.drops = { C: 10, M: 0, Y: 5, W: 3, K: 2 };
+    r.api.showResult();
+    assert.ok(!r.els.resultPanel.innerHTML.includes("再現の限界に到達"));
+    // 結果ページでも同じ
+    r = load(resultScript, api.buildShareHash(null, { rgb: [255, 255, 255] }, { C: 0, M: 0, Y: 0, W: 10, K: 0 }), "judge");
+    html = r.els.resultCard.innerHTML;
+    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界は ΔE 2.4"));
+  },
   "結果ページ: 色の見本は「色の見本」「同じ色に挑戦する」と配合の一例を出す"() {
     const h = api.buildShareHash(null, { rgb: [233, 190, 160] }, { C: 0, M: 1, Y: 3, W: 60, K: 0 });
     const r = load(resultScript, h, "judge");
