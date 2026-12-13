@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=9" />
+    <link rel="stylesheet" href="style.css?v=10" />
   </head>
   <body>
     <main>
@@ -43,7 +43,7 @@
       </footer>
     </main>
 
-    <script src="common.js?v=6"></script>
+    <script src="common.js?v=7"></script>
     <script>
       "use strict";
 
@@ -63,7 +63,7 @@
         var best = isColor ? bestRecipeFor(j.target.lab) : null;
         var rank = rankWithLimit(j.dE, best ? best.dE : null);
         var score = scoreFromDE(j.dE);
-        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine);
+        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine, shared.gekimuzu);
         var recipeHtml;
         if (isColor) {
           recipeHtml = '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">探索で見つけた一番近い配合（ΔE ' + best.dE.toFixed(1) + '）</span></h3>' +
@@ -76,7 +76,8 @@
         card.innerHTML =
           '<div class="result-head"><div class="rank">' + rank.rank + '</div>' +
           '<div><div class="r-title">' + rank.title + '</div>' +
-          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ ' + (isColor ? '色の見本' : '難易度 ' + DIFFICULTY_LABELS[shared.difficulty]) + '</div></div></div>' +
+          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ ' +
+            (shared.gekimuzu ? 'げきむず（塗料を戻せない一発勝負）' + (isColor ? '・色の見本' : '') : isColor ? '色の見本' : '難易度 ' + DIFFICULTY_LABELS[shared.difficulty]) + '</div></div></div>' +
           (rank.reached ? '<p class="result-lead">' + rank.comment + '</p>' : '') +
           '<div class="result-score">' +
             '<div class="score-main"><span class="score-label">一致度</span><span class="score-num">' + score + '<small>%</small></span></div>' +
@@ -86,7 +87,7 @@
             '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.target.rgb.join(",") + ')"></div><figcaption><span class="sw-name">見本</span></figcaption></figure>' +
             '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.mine.rgb.join(",") + ')"></div><figcaption><span class="sw-name">シェアした人の調色</span></figcaption></figure>' +
           '</div>' +
-          '<a class="finish-btn" href="' + escapeHtml(challengeHref) + '">' + (isColor ? '同じ色に挑戦する' : '同じ見本に挑戦する') + '</a>' +
+          '<a class="finish-btn" href="' + escapeHtml(challengeHref) + '">' + (shared.gekimuzu ? 'げきむずで' : '') + (isColor ? '同じ色に挑戦する' : '同じ見本に挑戦する') + '</a>' +
           '<details class="spoiler"><summary>配合を見る（ネタバレ注意）</summary>' + recipeHtml + '</details>';
       }
       // 旧版（版 1）のリンクは、凍結した v1/ で投稿当時の計算のまま表示する
