@@ -126,6 +126,13 @@ function deltaE00(p, q) {
   return Math.sqrt(tL * tL + tC * tC + tH * tH + Rt * tC * tH);
 }
 
+/* "#E9BEA0" / "e9bea0" / "#ABC" → [r, g, b]。形式が違えば null */
+function parseHexColor(text) {
+  var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(text || "").trim());
+  if (!m) return null;
+  var h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
+  return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); });
+}
 function toHex(rgb) {
   return "#" + rgb.map(function (v) {
     var s = v.toString(16);

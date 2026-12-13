@@ -20,13 +20,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=5" />
+    <link rel="stylesheet" href="style.css?v=7" />
   </head>
   <body class="score-hidden">
     <main>
       <header class="app-header">
         <h1>模型調色道場</h1>
-        <button type="button" class="btn image-btn" id="imageTargetBtn" aria-label="画像から見本を作る" title="画像から見本を作る"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span>画像から<span class="label-extra">見本</span></span></button>
         <input type="file" id="imageInput" accept="image/*" hidden />
         <div class="header-controls">
           <div class="seg" role="group" aria-label="難易度（選ぶと新しい見本になります）">
@@ -34,6 +33,7 @@
             <button type="button" data-diff="normal" aria-pressed="true">ふつう</button>
             <button type="button" data-diff="hard" aria-pressed="false">むずかしい</button>
           </div>
+          <button type="button" class="btn image-btn" id="colorTargetBtn" aria-label="画像やカラーコードから見本の色を作る" title="画像やカラーコードから見本の色を作る"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span>画像から見本色</span></button>
           <button type="button" class="btn icon-btn" id="newTargetBtn" aria-label="新しい見本にする" title="新しい見本にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
         </div>
       </header>
@@ -105,17 +105,32 @@
         </div>
       </section>
 
-      <!-- 画像から見本の色を選ぶ。画像はこの端末のブラウザ内（メモリ上）だけで扱い、送信も保存もしない -->
-      <dialog class="picker" id="imagePicker" aria-labelledby="pickerTitle">
+      <!-- 見本の色を指定する（カラーコード／画像）。画像はこの端末のブラウザ内（メモリ上）だけで扱い、送信も保存もしない -->
+      <dialog class="picker" id="colorPicker" aria-labelledby="pickerTitle">
         <div class="card-head">
-          <h2 id="pickerTitle">画像から見本の色を選ぶ</h2>
+          <h2 id="pickerTitle">見本の色を指定</h2>
           <button type="button" class="btn" id="pickerCancel">キャンセル</button>
         </div>
-        <p class="picker-note">見本にしたい場所をタップ（クリック）してください。指を動かすと選ぶ場所を調整できます。画像はこの端末のブラウザ内だけで使い、どこにも送信・保存しません。</p>
-        <p class="picker-error" id="pickerError" hidden></p>
-        <div class="picker-stage"><canvas id="pickerCanvas" aria-label="読み込んだ画像。タップした場所の色を見本にします"></canvas></div>
+
+        <div class="picker-section">
+          <h3>カラーコードで指定</h3>
+          <div class="picker-hex-row">
+            <input type="color" id="colorInput" value="#808080" aria-label="色を選ぶ" />
+            <input type="text" id="hexInput" inputmode="text" autocomplete="off" spellcheck="false" placeholder="#E9BEA0" maxlength="7" aria-describedby="hexHint" />
+          </div>
+          <p class="picker-note" id="hexHint">#RRGGBB（例: #E9BEA0）または #RGB の形式で入力してください。</p>
+        </div>
+
+        <div class="picker-section">
+          <h3>画像から選ぶ</h3>
+          <button type="button" class="btn" id="imagePickBtn">画像を選ぶ</button>
+          <p class="picker-note">画像の中の見本にしたい場所をタップ（クリック）します。画像はこの端末のブラウザ内だけで使い、どこにも送信・保存しません。</p>
+          <p class="picker-error" id="pickerError" hidden></p>
+          <div class="picker-stage" id="pickerStage" hidden><canvas id="pickerCanvas" aria-label="読み込んだ画像。タップした場所の色を見本にします"></canvas></div>
+        </div>
+
         <div class="picker-foot">
-          <canvas id="pickerLoupe" width="96" height="96" aria-hidden="true"></canvas>
+          <canvas id="pickerLoupe" width="96" height="96" aria-hidden="true" hidden></canvas>
           <div class="picker-swatch" id="pickerSwatch"><span class="picker-hex" id="pickerHex" aria-live="polite"></span></div>
           <button type="button" class="finish-btn" id="pickerOk" disabled>この色で始める</button>
         </div>
@@ -125,7 +140,7 @@
       <footer class="fineprint">※ このアプリの混色は、塗料の混色計算で使われる Kubelka-Munk 理論（各塗料の光の吸収と散乱の比を配合の割合で平均する方法）で近似し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。画像から見本を作るときの画像は、この端末のブラウザ内だけで使い、送信・保存しません。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
     </main>
 
-    <script src="common.js?v=3"></script>
+    <script src="common.js?v=4"></script>
     <script>
       "use strict";
 
@@ -793,16 +808,18 @@
       });
       document.getElementById("newTargetBtn").addEventListener("click", newTarget);
 
-      /* ================= 画像から見本を作る =================
+      /* ================= 見本の色を指定する（カラーコード／画像） =================
          画像はファイル選択で読み込み、canvas に描いてピクセルを読むだけ。
          どこにも送信・保存せず、ダイアログを閉じたら画素データも破棄する。 */
       var PICKER_MAX_SIDE = 1600;   // 大きな写真は縮小して扱う（スマホのメモリ対策）
       var PICK_RADIUS = 2;          // タップした点の周り 5×5 ピクセルの平均を取る（写真のノイズ対策）
-      var picker = { base: null, rgb: null };
-      var pickerDialog = document.getElementById("imagePicker");
+      var picker = { base: null, rgb: null, source: null };  // source: "hex" | "image"
+      var pickerDialog = document.getElementById("colorPicker");
       var pickerCanvas = document.getElementById("pickerCanvas");
       var pickerLoupe = document.getElementById("pickerLoupe");
       var imageInput = document.getElementById("imageInput");
+      var hexInput = document.getElementById("hexInput");
+      var colorInput = document.getElementById("colorInput");
 
       /* (x, y) を中心に半径 r の正方形の平均色。画像の外ははみ出した分を除いて平均する */
       function averageColor(data, width, height, x, y, r) {
@@ -815,26 +832,45 @@
         }
         return sum.map(function (v) { return Math.round(v / n); });
       }
-      function resetPicker() {
+      /* 選んだ色をプレビューに反映する。keepText: 入力中のカラーコード欄は書き換えない */
+      function setPicked(rgb, source, keepText) {
+        picker.rgb = rgb;
+        picker.source = rgb ? source : null;
+        var sw = document.getElementById("pickerSwatch"), hexEl = document.getElementById("pickerHex");
+        sw.style.background = rgb ? "rgb(" + rgb.join(",") + ")" : "";
+        hexEl.textContent = rgb ? toHex(rgb) : "";
+        if (rgb) hexEl.style.color = rgbToLab(rgb[0], rgb[1], rgb[2]).L > 60 ? "#1d2126" : "#ffffff";  // 色の上で読める文字色
+        if (rgb && !keepText) hexInput.value = toHex(rgb);
+        if (rgb) colorInput.value = toHex(rgb).toLowerCase();
+        document.getElementById("pickerOk").disabled = !rgb;
+      }
+      function clearImage() {
         picker.base = null;
-        picker.rgb = null;
         pickerCanvas.width = 0;
         pickerCanvas.height = 0;
+        document.getElementById("pickerStage").hidden = true;
+        pickerLoupe.hidden = true;
         pickerLoupe.getContext("2d").clearRect(0, 0, pickerLoupe.width, pickerLoupe.height);
-        document.getElementById("pickerSwatch").style.background = "";
-        document.getElementById("pickerHex").textContent = "";
-        document.getElementById("pickerOk").disabled = true;
         document.getElementById("pickerError").hidden = true;
         imageInput.value = "";
+      }
+      function resetPicker() {
+        clearImage();
+        setPicked(null);
+        hexInput.value = "";
+        hexInput.removeAttribute("aria-invalid");
       }
       function showPickerError(msg) {
         var e = document.getElementById("pickerError");
         e.textContent = msg;
         e.hidden = false;
       }
-      function openImagePicker(file) {
+      function openColorPicker() {
         resetPicker();
-        if (!pickerDialog.open) pickerDialog.showModal();
+        pickerDialog.showModal();
+      }
+      function loadImage(file) {
+        clearImage();
         var url = URL.createObjectURL(file);
         var img = new Image();
         img.onload = function () {
@@ -845,6 +881,8 @@
           ctx.drawImage(img, 0, 0, pickerCanvas.width, pickerCanvas.height);
           picker.base = ctx.getImageData(0, 0, pickerCanvas.width, pickerCanvas.height);
           URL.revokeObjectURL(url);  // 画素データを取り出したら、元の画像は手放す
+          document.getElementById("pickerStage").hidden = false;
+          pickerLoupe.hidden = false;
         };
         img.onerror = function () {
           URL.revokeObjectURL(url);
@@ -858,7 +896,7 @@
         var w = pickerCanvas.width, h = pickerCanvas.height;
         var x = Math.min(w - 1, Math.max(0, Math.round((clientX - rect.left) * w / rect.width)));
         var y = Math.min(h - 1, Math.max(0, Math.round((clientY - rect.top) * h / rect.height)));
-        picker.rgb = averageColor(picker.base.data, w, h, x, y, PICK_RADIUS);
+        var rgb = averageColor(picker.base.data, w, h, x, y, PICK_RADIUS);
         var ctx = pickerCanvas.getContext("2d");
         ctx.putImageData(picker.base, 0, 0);
         // ルーペ：選んだ点の周り 15×15 ピクセルを拡大表示（中央の枠が平均を取る範囲）
@@ -877,12 +915,7 @@
         ctx.strokeStyle = "#000";
         ctx.lineWidth = Math.max(1, Math.round(mark / 8));
         ctx.beginPath(); ctx.arc(x, y, mark + ctx.lineWidth * 2, 0, Math.PI * 2); ctx.stroke();
-        document.getElementById("pickerSwatch").style.background = "rgb(" + picker.rgb.join(",") + ")";
-        // 自分の画像から選んだ色なので、ここではカラーコードを見せてよい（調色中の見本カードには出さない）
-        var hexEl = document.getElementById("pickerHex");
-        hexEl.textContent = toHex(picker.rgb);
-        hexEl.style.color = rgbToLab(picker.rgb[0], picker.rgb[1], picker.rgb[2]).L > 60 ? "#1d2126" : "#ffffff";  // 色の上で読める文字色
-        document.getElementById("pickerOk").disabled = false;
+        setPicked(rgb, "image");
       }
       var picking = false;
       pickerCanvas.addEventListener("pointerdown", function (e) {
@@ -894,9 +927,20 @@
       pickerCanvas.addEventListener("pointerup", function () { picking = false; });
       pickerCanvas.addEventListener("pointercancel", function () { picking = false; });
 
-      document.getElementById("imageTargetBtn").addEventListener("click", function () { imageInput.click(); });
+      // カラーコードの入力（入力中は欄を書き換えない）と、端末の色選択
+      hexInput.addEventListener("input", function () {
+        var rgb = parseHexColor(hexInput.value);
+        var empty = hexInput.value.trim() === "";
+        if (rgb) hexInput.removeAttribute("aria-invalid"); else if (!empty) hexInput.setAttribute("aria-invalid", "true");
+        if (rgb || empty) setPicked(rgb, "hex", true);
+        else document.getElementById("pickerOk").disabled = true;
+      });
+      colorInput.addEventListener("input", function () { setPicked(parseHexColor(colorInput.value), "hex"); });
+
+      document.getElementById("colorTargetBtn").addEventListener("click", openColorPicker);
+      document.getElementById("imagePickBtn").addEventListener("click", function () { imageInput.click(); });
       imageInput.addEventListener("change", function () {
-        if (imageInput.files && imageInput.files[0]) openImagePicker(imageInput.files[0]);
+        if (imageInput.files && imageInput.files[0]) loadImage(imageInput.files[0]);
       });
       function closePicker() {
         pickerDialog.close();
@@ -904,9 +948,9 @@
       }
       document.getElementById("pickerCancel").addEventListener("click", closePicker);
       document.getElementById("pickerOk").addEventListener("click", function () {
-        var rgb = picker.rgb;
+        var rgb = picker.rgb, source = picker.source;
         closePicker();
-        if (rgb) startColorTarget(rgb, "画像から作った見本です", "");
+        if (rgb) startColorTarget(rgb, source === "image" ? "画像から作った見本です" : "カラーコードで指定した見本です", "");
       });
       // Esc などで閉じたときも、画素データを破棄する
       pickerDialog.addEventListener("close", resetPicker);

@@ -254,6 +254,14 @@ Object.assign(tests, {
     const vivid = api.bestRecipeFor(api.targetFromRgb([0, 255, 0]).lab);
     assert.ok(vivid.dE > 5, "蛍光の緑は 5 色では再現できない");
   },
+  "カラーコードの読み取り: #RRGGBB / #RGB / # なし / 大文字小文字・前後の空白を受け付け、それ以外は null"() {
+    const r = load(indexScript, "", "parseHexColor");
+    assert.deepStrictEqual(r.api.parseHexColor("#E9BEA0"), [233, 190, 160]);
+    assert.deepStrictEqual(r.api.parseHexColor(" e9bea0 "), [233, 190, 160]);
+    assert.deepStrictEqual(r.api.parseHexColor("#abc"), [170, 187, 204]);
+    ["", "#", "#12", "#1234", "#12345", "#1234567", "#GGGGGG", "rgb(1,2,3)", "E9 BE A0", null].forEach((t) =>
+      assert.strictEqual(r.api.parseHexColor(t), null, "弾くべき: " + t));
+  },
   "画像の色の取り出し: 周りの平均を取り、画像の端でははみ出しを除く"() {
     // 3×3 の画像。中央だけ赤、ほかは黒
     const data = new Uint8ClampedArray(3 * 3 * 4);
