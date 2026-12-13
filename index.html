@@ -107,7 +107,7 @@
       <footer class="fineprint">※ このアプリの混色は、実際の顔料に近い減法混色（反射率の幾何平均）で計算し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
     </main>
 
-    <script src="common.js?v=1"></script>
+    <script src="common.js?v=2"></script>
     <script>
       "use strict";
 
@@ -129,25 +129,30 @@
         }
         return a.slice(0, n);
       }
+      /* 混色は Kubelka-Munk なので、3 色目の原色や黒は少量でも強く暗く・くすませる。
+         そのため「主役の 1〜2 色＋くすませ用の少量の 3 色目／黒＋白」で見本を作る。
+         明度の下限（L 30）は、真っ暗な見本ばかりにならないようにするため。 */
       function genTarget() {
-        for (var attempt = 0; attempt < 80; attempt++) {
+        for (var attempt = 0; attempt < 120; attempt++) {
           var recipe = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
-          var primaries = ["C", "M", "Y"];
+          var order = pickN(["C", "M", "Y"], 3);
           if (state.difficulty === "easy") {
-            pickN(primaries, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
+            order.slice(0, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
             if (Math.random() < 0.45) recipe.W = rnd(4, 14);
           } else if (state.difficulty === "normal") {
-            pickN(primaries, rnd(2, 3)).forEach(function (id) { recipe[id] = rnd(5, 18); });
-            if (Math.random() < 0.55) recipe.W = rnd(3, 13);
-            if (Math.random() < 0.25) recipe.K = rnd(1, 3);
+            order.slice(0, 2).forEach(function (id) { recipe[id] = rnd(5, 18); });
+            if (Math.random() < 0.55) recipe[order[2]] = rnd(1, 3);
+            if (Math.random() < 0.6) recipe.W = rnd(3, 16);
+            if (Math.random() < 0.25) recipe.K = 1;
           } else {
-            pickN(primaries, rnd(2, 3)).forEach(function (id) { recipe[id] = rnd(4, 17); });
-            if (Math.random() < 0.7) recipe.W = rnd(3, 12);
-            if (Math.random() < 0.55) recipe.K = rnd(1, 5);
+            order.slice(0, 2).forEach(function (id) { recipe[id] = rnd(4, 17); });
+            if (Math.random() < 0.75) recipe[order[2]] = rnd(1, 4);
+            if (Math.random() < 0.75) recipe.W = rnd(3, 18);
+            if (Math.random() < 0.45) recipe.K = rnd(1, 2);
           }
           var rgb = mixRGB(recipe);
           var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
-          if (lab.L < 16 || lab.L > 92) continue;
+          if (lab.L < 30 || lab.L > 92) continue;
           if (chroma(lab) > 88) continue;
           // 単色チップそのものは避ける（少しは混色になるように）
           if (totalDrops(recipe) < 6) continue;
@@ -170,29 +175,60 @@
       function bestAddMoves(drops, curDE) {
         var total = totalDrops(drops);
         var baseStep = Math.max(2, Math.round(total * 0.12));
-        var candidates = [2, baseStep, baseStep * 2, Math.max(4, Math.round(total * 0.3))];
+        // 少量で強く効く色（黒・3 色目）向けの 1 滴と、白でまとめて明るくするような大きな一手（全体の 60%・100%）も試す
+        var candidates = [1, 2, baseStep, baseStep * 2, Math.max(4, Math.round(total * 0.3)), Math.round(total * 0.6), total];
         // 重複除去
         var seen = {}, steps = [];
         candidates.forEach(function (s) {
-          s = Math.max(1, Math.min(20, s));
+          s = Math.max(1, Math.min(MAX_DROPS, s));
           if (!seen[s]) { seen[s] = true; steps.push(s); }
         });
-        var moves = [];
-        PAINTS.forEach(function (p) {
-          var bestForPaint = null;
-          steps.forEach(function (step) {
-            if ((drops[p.id] || 0) + step > MAX_DROPS) return;
-            var add = simulate(drops, p.id, step);
-            if (!add) return;
-            var gain = curDE - add.dE;
-            if (!bestForPaint || gain > bestForPaint.gain) {
-              bestForPaint = { paint: p, delta: step, dE: add.dE, gain: gain };
-            }
+        // drops から 1 色を足す手を、塗料ごとに一番良いものだけ集める
+        function singleMoves(from) {
+          var list = [];
+          PAINTS.forEach(function (p) {
+            var bestForPaint = null;
+            steps.forEach(function (step) {
+              if ((from[p.id] || 0) + step > MAX_DROPS) return;
+              var add = simulate(from, p.id, step);
+              if (!add) return;
+              if (!bestForPaint || add.dE < bestForPaint.dE) bestForPaint = { paint: p, delta: step, dE: add.dE, drops: add.drops };
+            });
+            if (bestForPaint) list.push(bestForPaint);
           });
-          if (bestForPaint) moves.push(bestForPaint);
-        });
+          return list;
+        }
+        var moves = singleMoves(drops).map(function (m) { m.gain = curDE - m.dE; return m; });
         moves.sort(function (a, b) { return b.gain - a.gain; });
-        return moves.filter(function (m) { return m.gain > 0.25; }).slice(0, 3);
+        var good = moves.filter(function (m) { return m.gain > 0.25; }).slice(0, 3);
+        if (good.length) return good;
+
+        /* 1 手では近づかない（2 色を足さないと近づかない谷にいる）ときは、2 手先まで読む。
+           最初の 1 手は一時的に ΔE が上がることもあるので、2 手目（next）も一緒に示す */
+        var twoStep = [];
+        moves.forEach(function (first) {
+          var best = null;
+          singleMoves(first.drops).forEach(function (second) {
+            if (second.paint.id === first.paint.id) return;
+            if (!best || second.dE < best.dE) best = second;
+          });
+          if (best && curDE - best.dE > 0.5) {
+            first.next = { paint: best.paint, delta: best.delta, dE: best.dE };
+            first.gain = curDE - best.dE;
+            twoStep.push(first);
+          }
+        });
+        twoStep.sort(function (a, b) { return b.gain - a.gain; });
+        return twoStep.slice(0, 2);
+      }
+      /* 次の一手の ΔE 表示（2 手読みのときは 2 手目まで足したあとの値） */
+      function moveDeHtml(curDE, m) {
+        return m.next
+          ? 'ΔE ' + curDE.toFixed(1) + ' → ' + m.next.dE.toFixed(1) + '<small>（2 手後）</small>'
+          : 'ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1);
+      }
+      function moveNextHtml(m) {
+        return m.next ? '<small>続けて ' + m.next.paint.name + ' を +' + m.next.delta + ' 滴 足すと近づきます</small>' : '';
       }
 
       /* 取り返しがつかないときの、作り直し用レシピ（減らす前提）を作る */
@@ -350,8 +386,8 @@
               var ex = m.paint.id === "K" ? "<small>黒は少量でも強くくすむので、入れすぎに注意</small>" : (m.paint.id === "W" ? "<small>明るくなりますが、彩度は少し下がります</small>" : "");
               html += '<button type="button" class="move" data-apply="' + m.paint.id + ":" + m.delta + '">' +
                 '<span class="dot" style="background:' + m.paint.css + '"></span>' +
-                '<span class="move-main">' + m.paint.name + ' を足す（+' + m.delta + ' 滴）' + ex + '</span>' +
-                '<span class="move-de">ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1) + '</span>' +
+                '<span class="move-main">' + m.paint.name + ' を足す（+' + m.delta + ' 滴）' + (moveNextHtml(m) || ex) + '</span>' +
+                '<span class="move-de">' + moveDeHtml(curDE, m) + '</span>' +
                 '<span class="move-apply">実行</span></button>';
             });
             html += "</div>";
@@ -426,8 +462,8 @@
             else if (m.paint.id === "C" || m.paint.id === "M" || m.paint.id === "Y") extra = "<small>足すことで他の色の割合が下がり、全体のバランスが寄ります</small>";
             html += '<button type="button" class="move" data-apply="' + m.paint.id + ":" + m.delta + '">' +
               '<span class="dot" style="background:' + m.paint.css + '"></span>' +
-              '<span class="move-main">' + label + extra + '</span>' +
-              '<span class="move-de">ΔE ' + curDE.toFixed(1) + ' → ' + m.dE.toFixed(1) + '</span>' +
+              '<span class="move-main">' + label + (moveNextHtml(m) || extra) + '</span>' +
+              '<span class="move-de">' + moveDeHtml(curDE, m) + '</span>' +
               '<span class="move-apply">実行</span></button>';
           });
           html += "</div>";
@@ -621,6 +657,7 @@
       }
       /* シェアされた URL で開かれたら、その見本で始める。成功したら true */
       function applySharedHash() {
+        if (redirectLegacyShare("index.html")) return true;  // 旧版のリンクは v1/ へ
         var shared = parseShareHash(location.hash);
         if (!shared) return false;
         // ハッシュは消しておく（見本を変えたあとに古い URL が残らないように）
