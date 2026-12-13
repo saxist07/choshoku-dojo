@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body class="score-hidden">
     <main>
@@ -33,6 +33,8 @@
             <button type="button" data-diff="hard" aria-pressed="false">むずかしい</button>
           </div>
           <button type="button" class="btn icon-btn" id="newTargetBtn" aria-label="新しい見本にする" title="新しい見本にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+          <button type="button" class="btn icon-btn" id="imageTargetBtn" aria-label="画像から見本を作る" title="画像から見本を作る"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></button>
+          <input type="file" id="imageInput" accept="image/*" hidden />
         </div>
       </header>
 
@@ -58,7 +60,7 @@
 
       <!-- シェアされた URL で開いたときの案内 -->
       <div class="card shared-banner" id="sharedBanner" role="status" hidden>
-        <strong>シェアされた見本です</strong>
+        <strong id="sharedBannerTitle">シェアされた見本です</strong>
         <span id="sharedBannerText"></span>
       </div>
 
@@ -103,11 +105,27 @@
         </div>
       </section>
 
+      <!-- 画像から見本の色を選ぶ。画像はこの端末のブラウザ内（メモリ上）だけで扱い、送信も保存もしない -->
+      <dialog class="picker" id="imagePicker" aria-labelledby="pickerTitle">
+        <div class="card-head">
+          <h2 id="pickerTitle">画像から見本の色を選ぶ</h2>
+          <button type="button" class="btn" id="pickerCancel">キャンセル</button>
+        </div>
+        <p class="picker-note">見本にしたい場所をタップ（クリック）してください。指を動かすと選ぶ場所を調整できます。画像はこの端末のブラウザ内だけで使い、どこにも送信・保存しません。</p>
+        <p class="picker-error" id="pickerError" hidden></p>
+        <div class="picker-stage"><canvas id="pickerCanvas" aria-label="読み込んだ画像。タップした場所の色を見本にします"></canvas></div>
+        <div class="picker-foot">
+          <canvas id="pickerLoupe" width="96" height="96" aria-hidden="true"></canvas>
+          <div class="picker-swatch" id="pickerSwatch" aria-hidden="true"></div>
+          <button type="button" class="finish-btn" id="pickerOk" disabled>この色で始める</button>
+        </div>
+      </dialog>
+
       <!-- 注意書き -->
-      <footer class="fineprint">※ このアプリの混色は、塗料の混色計算で使われる Kubelka-Munk 理論（各塗料の光の吸収と散乱の比を配合の割合で平均する方法）で近似し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
+      <footer class="fineprint">※ このアプリの混色は、塗料の混色計算で使われる Kubelka-Munk 理論（各塗料の光の吸収と散乱の比を配合の割合で平均する方法）で近似し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。画像から見本を作るときの画像は、この端末のブラウザ内だけで使い、送信・保存しません。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。</footer>
     </main>
 
-    <script src="common.js?v=2"></script>
+    <script src="common.js?v=3"></script>
     <script>
       "use strict";
 
@@ -164,7 +182,7 @@
       function simulate(drops, id, delta) {
         var copy = {};
         PAINTS.forEach(function (p) { copy[p.id] = drops[p.id] || 0; });
-        copy[id] = Math.max(0, Math.min(MAX_DROPS, copy[id] + delta));
+        copy[id] = Math.max(0, Math.min(maxDropsOf(id), copy[id] + delta));
         var rgb = mixRGB(copy);
         if (!rgb) return null;
         var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
@@ -180,16 +198,21 @@
         // 重複除去
         var seen = {}, steps = [];
         candidates.forEach(function (s) {
-          s = Math.max(1, Math.min(MAX_DROPS, s));
+          s = Math.max(1, Math.min(maxDropsOf("W"), s));
           if (!seen[s]) { seen[s] = true; steps.push(s); }
         });
         // drops から 1 色を足す手を、塗料ごとに一番良いものだけ集める
-        function singleMoves(from) {
+        // paints: 候補にする塗料、cap: 足したあとの割合の上限（塗料 id → 割合。なければ無制限）
+        function singleMoves(from, paints, cap) {
           var list = [];
-          PAINTS.forEach(function (p) {
+          var fromTotal = totalDrops(from);
+          paints.forEach(function (p) {
             var bestForPaint = null;
             steps.forEach(function (step) {
-              if ((from[p.id] || 0) + step > MAX_DROPS) return;
+              var after = (from[p.id] || 0) + step;
+              if (after > p.max) return;
+              // 正解の割合を大きく超える足し方はしない（1 滴目は常に許す）
+              if (cap && after > 1 && after / (fromTotal + step) > cap[p.id]) return;
               var add = simulate(from, p.id, step);
               if (!add) return;
               if (!bestForPaint || add.dE < bestForPaint.dE) bestForPaint = { paint: p, delta: step, dE: add.dE, drops: add.drops };
@@ -198,28 +221,40 @@
           });
           return list;
         }
-        var moves = singleMoves(drops).map(function (m) { m.gain = curDE - m.dE; return m; });
-        moves.sort(function (a, b) { return b.gain - a.gain; });
-        var good = moves.filter(function (m) { return m.gain > 0.25; }).slice(0, 3);
-        if (good.length) return good;
+        function search(paints, cap) {
+          var moves = singleMoves(drops, paints, cap).map(function (m) { m.gain = curDE - m.dE; return m; });
+          moves.sort(function (a, b) { return b.gain - a.gain; });
+          var good = moves.filter(function (m) { return m.gain > 0.25; }).slice(0, 3);
+          if (good.length) return good;
 
-        /* 1 手では近づかない（2 色を足さないと近づかない谷にいる）ときは、2 手先まで読む。
-           最初の 1 手は一時的に ΔE が上がることもあるので、2 手目（next）も一緒に示す */
-        var twoStep = [];
-        moves.forEach(function (first) {
-          var best = null;
-          singleMoves(first.drops).forEach(function (second) {
-            if (second.paint.id === first.paint.id) return;
-            if (!best || second.dE < best.dE) best = second;
+          /* 1 手では近づかない（2 色を足さないと近づかない谷にいる）ときは、2 手先まで読む。
+             最初の 1 手は一時的に ΔE が上がることもあるので、2 手目（next）も一緒に示す */
+          var twoStep = [];
+          moves.forEach(function (first) {
+            var best = null;
+            singleMoves(first.drops, paints, cap).forEach(function (second) {
+              if (second.paint.id === first.paint.id) return;
+              if (!best || second.dE < best.dE) best = second;
+            });
+            if (best && curDE - best.dE > 0.5) {
+              first.next = { paint: best.paint, delta: best.delta, dE: best.dE };
+              first.gain = curDE - best.dE;
+              twoStep.push(first);
+            }
           });
-          if (best && curDE - best.dE > 0.5) {
-            first.next = { paint: best.paint, delta: best.delta, dE: best.dE };
-            first.gain = curDE - best.dE;
-            twoStep.push(first);
-          }
-        });
-        twoStep.sort(function (a, b) { return b.gain - a.gain; });
-        return twoStep.slice(0, 2);
+          twoStep.sort(function (a, b) { return b.gain - a.gain; });
+          return twoStep.slice(0, 2);
+        }
+        /* 目先の ΔE だけで選ぶと、正解に入っていない色（淡い色に黒など）を足したり、
+           少量でよい色を一度に入れすぎたりして、足すだけでは戻れなくなることがある。
+           まず「正解の配合（色の見本なら 5 色で作れる一番近い配合）に入っている色」を、
+           正解の割合の 1.5 倍までの範囲で探し、それで近づけないときだけ制限なしで探す */
+        var ideal = targetBest(state.target).recipe;
+        var inIdeal = PAINTS.filter(function (p) { return (ideal[p.id] || 0) > 0; });
+        var cap = {};
+        PAINTS.forEach(function (p) { cap[p.id] = Math.min(1, share(ideal, p.id) * 1.5); });
+        var found = search(inIdeal, cap);
+        return found.length ? found : search(PAINTS, null);
       }
       /* 次の一手の ΔE 表示（2 手読みのときは 2 手目まで足したあとの値） */
       function moveDeHtml(curDE, m) {
@@ -282,21 +317,31 @@
         var total = totalDrops(state.drops);
 
         if (total === 0) {
-          // 最初の一手：単色で始めた場合の ΔE が一番小さい原色をすすめる
+          // 最初の一手：
+          // - 5 色で作れる一番近い配合が白主体（白が 75% 以上）なら、白をその量だけ入れてベースにする。
+          //   淡い色は原色の着色力が強いので、白をたっぷり入れてから原色を 1 滴ずつ足さないと届かない
+          // - それ以外は、単色で一番近い原色を 15 滴（黒は勧めない）
           var best = null;
-          PAINTS.filter(function (p) { return p.id === "C" || p.id === "M" || p.id === "Y"; }).forEach(function (p) {
-            var trial = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
-            trial[p.id] = 15;
-            var rgb = mixRGB(trial);
-            var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), state.target.lab);
-            if (!best || dE < best.dE) best = { paint: p, dE: dE };
-          });
+          var ideal = targetBest(state.target);
+          if (share(ideal.recipe, "W") >= 0.75) {
+            best = { paint: paintById("W"), n: Math.max(40, Math.floor(ideal.recipe.W / 10) * 10) };
+          } else {
+            ["C", "M", "Y"].forEach(function (id) {
+              var trial = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+              trial[id] = 15;
+              var rgb = mixRGB(trial);
+              var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), state.target.lab);
+              if (!best || dE < best.dE) best = { paint: paintById(id), n: 15, dE: dE };
+            });
+          }
+          var lead = best.paint.id === "W"
+            ? '淡い色や灰色に近い色は、まず<strong>ホワイト</strong>をたっぷり入れてベースにし、原色を 1 滴ずつ足していくのが近道です。'
+            : 'まずは見本に一番近い原色から始めるのがコツです。この見本なら <strong>' + escapeHtml(best.paint.name) + '</strong> から入るのが近道です。';
           body.innerHTML =
-            '<p class="guide-lead">まずは見本に一番近い原色から始めるのがコツです。この見本なら <strong>' +
-            escapeHtml(best.paint.name) + '</strong> から入るのが近道です。</p>' +
-            '<div class="moves"><button type="button" class="move" data-apply="' + best.paint.id + ':15">' +
+            '<p class="guide-lead">' + lead + '</p>' +
+            '<div class="moves"><button type="button" class="move" data-apply="' + best.paint.id + ':' + best.n + '">' +
             '<span class="dot" style="background:' + best.paint.css + '"></span>' +
-            '<span class="move-main">' + escapeHtml(best.paint.name) + ' を 15 滴入れてみる<small>起点づくりにおすすめの一手</small></span>' +
+            '<span class="move-main">' + escapeHtml(best.paint.name) + ' を ' + best.n + ' 滴入れてみる<small>起点づくりにおすすめの一手</small></span>' +
             '<span class="move-apply">この一手を実行</span></button></div>';
           bindMoveButtons(body);
           return;
@@ -484,9 +529,9 @@
             var id = parts[0], delta = parseInt(parts[1], 10);
             var cur = state.drops[id] || 0;
             if (delta > 0 && cur === 0 && totalDrops(state.drops) === 0) {
-              state.drops[id] = Math.min(MAX_DROPS, delta);
+              state.drops[id] = Math.min(maxDropsOf(id), delta);
             } else {
-              state.drops[id] = Math.max(0, Math.min(MAX_DROPS, cur + delta));
+              state.drops[id] = Math.max(0, Math.min(maxDropsOf(id), cur + delta));
             }
             hideResult();
             render();
@@ -512,10 +557,17 @@
                 '</div>' +
               '</div>' +
               '<div class="paint-slider-row">' +
-                '<input type="range" min="0" max="' + MAX_DROPS + '" step="1" value="0" id="slider-' + p.id +
+                '<input type="range" min="0" max="' + p.max + '" step="1" value="0" id="slider-' + p.id +
                   '" style="--pc:' + p.css + '" aria-label="' + p.name + 'の滴数" />' +
                 '<span class="share" id="share-' + p.id + '">0%</span>' +
               '</div>' +
+              // 上限の大きい色（白）は、まとめて ±10 滴のボタンも付ける
+              (p.max > MAX_DROPS
+                ? '<div class="paint-bulk"><span>まとめて</span>' +
+                  '<button type="button" class="step step-10" data-step="-10" aria-label="' + p.name + 'を10滴減らす">−10</button>' +
+                  '<button type="button" class="step step-10" data-step="10" aria-label="' + p.name + 'を10滴足す">＋10</button>' +
+                  '<span class="paint-max">最大 ' + p.max + ' 滴</span></div>'
+                : '') +
             '</div>';
         });
         wrap.innerHTML = html;
@@ -534,7 +586,7 @@
             var row = this.closest(".paint");
             var id = row.getAttribute("data-paint");
             var d = parseInt(this.getAttribute("data-step"), 10);
-            state.drops[id] = Math.max(0, Math.min(MAX_DROPS, (state.drops[id] || 0) + d));
+            state.drops[id] = Math.max(0, Math.min(maxDropsOf(id), (state.drops[id] || 0) + d));
             hideResult();
             render();
           });
@@ -619,22 +671,33 @@
         var dE = deltaE00(lab, state.target.lab);
         var r = rankFor(dE);
 
+        var t = state.target;
+        var limitNote = t.recipe ? "" : '<br />この見本の再現の限界は ΔE ' + t.best.dE.toFixed(1) + ' です';
+        var recipeHtml = t.recipe
+          ? '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
+            recipeCompareHtml("あなたの配合", state.drops, rgb, t.recipe, t.rgb) + '</div>'
+          : '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">5 色で作れる一番近い配合（ΔE ' + t.best.dE.toFixed(1) + '）</span></h3>' +
+            '<p class="recipe-note">見本の色は ' + toHex(t.rgb) + ' です。</p>' +
+            recipeCompareHtml("あなたの配合", state.drops, rgb, t.best.recipe, t.best.rgb, "配合の一例") + '</div>';
+
         panel.hidden = false;
         panel.innerHTML =
           '<div class="result-head"><div class="rank">' + r.rank + '</div>' +
           '<div><div class="r-title">' + r.title + '</div>' +
-          '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%</div></div></div>' +
+          '<div class="r-sub">色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%' + limitNote + '</div></div></div>' +
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
           '<a class="btn share-btn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
-          '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
-          recipeCompareHtml("あなたの配合", state.drops, rgb, state.target.recipe, state.target.rgb) + '</div>';
+          recipeHtml;
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
 
       /* X の投稿画面の URL。リンク先はシェアした結果の専用ページ（result.html） */
       function shareIntentUrl(rank, dE) {
-        var text = "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場";
-        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, state.target.recipe, state.drops);
+        var t = state.target;
+        var text = t.recipe
+          ? "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場"
+          : "模型調色道場の色の見本でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ色に挑戦してみて #模型調色道場";
+        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops);
         return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 
@@ -642,17 +705,41 @@
         state.target = target;
         state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
         state.bestDE = null;
+        updateDifficultyButtons();
         hideResult();
         render();
+      }
+      function showBanner(title, text) {
+        document.getElementById("sharedBannerTitle").textContent = title;
+        document.getElementById("sharedBannerText").textContent = text;
+        document.getElementById("sharedBanner").hidden = false;
+      }
+      /* 見本に対する「5 色で作れる一番近い配合」。見本ごとに 1 回だけ計算して持っておく */
+      function targetBest(t) {
+        if (!t.best) t.best = t.recipe ? { recipe: t.recipe, rgb: t.rgb, dE: 0 } : bestRecipeFor(t.lab);
+        return t.best;
+      }
+      /* 色の見本（配合のない見本）で始める。5 色で作れる一番近い配合を探して、再現の限界を案内する */
+      function startColorTarget(rgb, title, lead) {
+        var t = targetFromRgb(rgb);
+        targetBest(t);
+        var limit = t.best.dE <= 2
+          ? "この色は 5 色の配合でほぼ再現できます。"
+          : "この色は 5 色の配合で ΔE " + t.best.dE.toFixed(1) + " まで近づけられます（それ以上は 5 色では再現できません）。";
+        showBanner(title, (lead || "") + limit);
+        startTarget(t);
       }
       function newTarget() {
         document.getElementById("sharedBanner").hidden = true;
         startTarget(genTarget());
       }
+      /* 色の見本には難易度がないので、どのボタンも選択しない */
       function updateDifficultyButtons() {
         var btns = document.querySelectorAll(".seg button");
+        var hasDifficulty = !state.target || !!state.target.recipe;
         for (var i = 0; i < btns.length; i++) {
-          btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-diff") === state.difficulty ? "true" : "false");
+          var on = hasDifficulty && btns[i].getAttribute("data-diff") === state.difficulty;
+          btns[i].setAttribute("aria-pressed", on ? "true" : "false");
         }
       }
       /* シェアされた URL で開かれたら、その見本で始める。成功したら true */
@@ -662,15 +749,17 @@
         if (!shared) return false;
         // ハッシュは消しておく（見本を変えたあとに古い URL が残らないように）
         history.replaceState(null, "", location.pathname + location.search);
-        state.difficulty = shared.difficulty;
-        updateDifficultyButtons();
-        var text = "同じ見本に挑戦してみよう！";
+        var who = "";
         if (shared.mine) {
-          var j = judge(shared.target, shared.mine);
-          text = "シェアした人の結果はランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。" + text;
+          var j = judge(targetOfShared(shared), shared.mine);
+          who = "シェアした人の結果はランク" + j.rank.rank + "（ΔE " + j.dE.toFixed(1) + "）。";
         }
-        document.getElementById("sharedBannerText").textContent = text;
-        document.getElementById("sharedBanner").hidden = false;
+        if (!shared.target) {
+          startColorTarget(shared.rgb, "シェアされた見本です", who + "同じ色に挑戦してみよう！");
+          return true;
+        }
+        state.difficulty = shared.difficulty;
+        showBanner("シェアされた見本です", who + "同じ見本に挑戦してみよう！");
         startTarget(targetFromRecipe(shared.target));
         return true;
       }
@@ -703,6 +792,119 @@
         scoreToggleBtn.textContent = hidden ? "一致度を表示" : "一致度を隠す";
       });
       document.getElementById("newTargetBtn").addEventListener("click", newTarget);
+
+      /* ================= 画像から見本を作る =================
+         画像はファイル選択で読み込み、canvas に描いてピクセルを読むだけ。
+         どこにも送信・保存せず、ダイアログを閉じたら画素データも破棄する。 */
+      var PICKER_MAX_SIDE = 1600;   // 大きな写真は縮小して扱う（スマホのメモリ対策）
+      var PICK_RADIUS = 2;          // タップした点の周り 5×5 ピクセルの平均を取る（写真のノイズ対策）
+      var picker = { base: null, rgb: null };
+      var pickerDialog = document.getElementById("imagePicker");
+      var pickerCanvas = document.getElementById("pickerCanvas");
+      var pickerLoupe = document.getElementById("pickerLoupe");
+      var imageInput = document.getElementById("imageInput");
+
+      /* (x, y) を中心に半径 r の正方形の平均色。画像の外ははみ出した分を除いて平均する */
+      function averageColor(data, width, height, x, y, r) {
+        var sum = [0, 0, 0], n = 0;
+        for (var yy = Math.max(0, y - r); yy <= Math.min(height - 1, y + r); yy++) {
+          for (var xx = Math.max(0, x - r); xx <= Math.min(width - 1, x + r); xx++) {
+            var i = (yy * width + xx) * 4;
+            sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; n++;
+          }
+        }
+        return sum.map(function (v) { return Math.round(v / n); });
+      }
+      function resetPicker() {
+        picker.base = null;
+        picker.rgb = null;
+        pickerCanvas.width = 0;
+        pickerCanvas.height = 0;
+        pickerLoupe.getContext("2d").clearRect(0, 0, pickerLoupe.width, pickerLoupe.height);
+        document.getElementById("pickerSwatch").style.background = "";
+        document.getElementById("pickerOk").disabled = true;
+        document.getElementById("pickerError").hidden = true;
+        imageInput.value = "";
+      }
+      function showPickerError(msg) {
+        var e = document.getElementById("pickerError");
+        e.textContent = msg;
+        e.hidden = false;
+      }
+      function openImagePicker(file) {
+        resetPicker();
+        if (!pickerDialog.open) pickerDialog.showModal();
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, PICKER_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+          pickerCanvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+          pickerCanvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+          var ctx = pickerCanvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, pickerCanvas.width, pickerCanvas.height);
+          picker.base = ctx.getImageData(0, 0, pickerCanvas.width, pickerCanvas.height);
+          URL.revokeObjectURL(url);  // 画素データを取り出したら、元の画像は手放す
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          showPickerError("この画像は読み込めませんでした。JPEG や PNG の画像をお試しください。");
+        };
+        img.src = url;
+      }
+      function pickAt(clientX, clientY) {
+        if (!picker.base) return;
+        var rect = pickerCanvas.getBoundingClientRect();
+        var w = pickerCanvas.width, h = pickerCanvas.height;
+        var x = Math.min(w - 1, Math.max(0, Math.round((clientX - rect.left) * w / rect.width)));
+        var y = Math.min(h - 1, Math.max(0, Math.round((clientY - rect.top) * h / rect.height)));
+        picker.rgb = averageColor(picker.base.data, w, h, x, y, PICK_RADIUS);
+        var ctx = pickerCanvas.getContext("2d");
+        ctx.putImageData(picker.base, 0, 0);
+        // ルーペ：選んだ点の周り 15×15 ピクセルを拡大表示（中央の枠が平均を取る範囲）
+        var lctx = pickerLoupe.getContext("2d");
+        lctx.imageSmoothingEnabled = false;
+        lctx.clearRect(0, 0, 96, 96);
+        lctx.drawImage(pickerCanvas, x - 7, y - 7, 15, 15, 0, 0, 96, 96);
+        lctx.strokeStyle = "#fff";
+        lctx.lineWidth = 2;
+        lctx.strokeRect(96 * 5 / 15, 96 * 5 / 15, 96 * 5 / 15, 96 * 5 / 15);
+        // 画像上の目印
+        var mark = Math.max(8, Math.round(w / 60));
+        ctx.lineWidth = Math.max(2, Math.round(mark / 4));
+        ctx.strokeStyle = "#fff";
+        ctx.beginPath(); ctx.arc(x, y, mark, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = Math.max(1, Math.round(mark / 8));
+        ctx.beginPath(); ctx.arc(x, y, mark + ctx.lineWidth * 2, 0, Math.PI * 2); ctx.stroke();
+        document.getElementById("pickerSwatch").style.background = "rgb(" + picker.rgb.join(",") + ")";
+        document.getElementById("pickerOk").disabled = false;
+      }
+      var picking = false;
+      pickerCanvas.addEventListener("pointerdown", function (e) {
+        picking = true;
+        pickerCanvas.setPointerCapture(e.pointerId);
+        pickAt(e.clientX, e.clientY);
+      });
+      pickerCanvas.addEventListener("pointermove", function (e) { if (picking) pickAt(e.clientX, e.clientY); });
+      pickerCanvas.addEventListener("pointerup", function () { picking = false; });
+      pickerCanvas.addEventListener("pointercancel", function () { picking = false; });
+
+      document.getElementById("imageTargetBtn").addEventListener("click", function () { imageInput.click(); });
+      imageInput.addEventListener("change", function () {
+        if (imageInput.files && imageInput.files[0]) openImagePicker(imageInput.files[0]);
+      });
+      function closePicker() {
+        pickerDialog.close();
+        resetPicker();  // close イベントは後から届くので、ここでもすぐ破棄する
+      }
+      document.getElementById("pickerCancel").addEventListener("click", closePicker);
+      document.getElementById("pickerOk").addEventListener("click", function () {
+        var rgb = picker.rgb;
+        closePicker();
+        if (rgb) startColorTarget(rgb, "画像から作った見本です", "");
+      });
+      // Esc などで閉じたときも、画素データを破棄する
+      pickerDialog.addEventListener("close", resetPicker);
 
       /* 見本カードが上部に固定されている間は小さく表示する。
          縮んだ分（shrinkDelta）だけ下の要素がずれないよう margin-bottom で補い、

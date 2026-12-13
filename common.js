@@ -21,7 +21,8 @@ var PAINTS = [
   {
     id: "W", name: "ホワイト", css: "#f6f6f3",
     sub: "一般的なホワイト",
-    chip: [246, 246, 243]
+    chip: [246, 246, 243],
+    max: 200  // 淡い色は白をたっぷり使うので、白だけ上限を大きくする
   },
   {
     id: "K", name: "ブラック", css: "#1a1a1e",
@@ -29,7 +30,9 @@ var PAINTS = [
     chip: [26, 26, 30]
   }
 ];
-var MAX_DROPS = 40;
+var MAX_DROPS = 40;  // 白以外の 1 色あたりの上限（白は PAINTS の max）
+PAINTS.forEach(function (p) { if (!p.max) p.max = MAX_DROPS; });
+function maxDropsOf(id) { return paintById(id).max; }
 
 /* ================= 色計算ユーティリティ ================= */
 function srgbToLinear(v) {
@@ -143,9 +146,53 @@ function share(d, id) {
   return t > 0 ? (d[id] || 0) / t : 0;
 }
 
+/* 見本は 2 種類: 配合から作る見本（recipe あり）と、色そのものを指定する見本（recipe: null。画像から作るなど） */
 function targetFromRecipe(recipe) {
   var rgb = mixRGB(recipe);
   return { recipe: recipe, rgb: rgb, lab: rgbToLab(rgb[0], rgb[1], rgb[2]) };
+}
+function targetFromRgb(rgb) {
+  return { recipe: null, rgb: rgb.slice(), lab: rgbToLab(rgb[0], rgb[1], rgb[2]) };
+}
+
+/* 5 色で作れる、指定した色に一番近い配合を探す（色の見本の「再現の限界」と「配合の一例」用）。
+   原色の組み合わせ × 白・黒の有無から始めて、各色を ±1〜4 滴ずつ動かす山登りを繰り返す。
+   色は配合の割合で決まるので、滴数の上限（各色の max）の範囲で十分細かく探せる。 */
+function bestRecipeFor(lab) {
+  var ids = PAINTS.map(function (p) { return p.id; });
+  var steps = [-16, -8, -4, -2, -1, 1, 2, 4, 8, 16];
+  function cost(r) {
+    var rgb = mixRGB(r);
+    return rgb ? deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), lab) : Infinity;
+  }
+  var best = null;
+  for (var mask = 0; mask < 8; mask++) {
+    [0, 12, maxDropsOf("W")].forEach(function (w) {  // 淡い色は白を多くしないと届かないので、白を上限まで入れた出発点も試す
+      [0, 1].forEach(function (k) {
+        var r = { C: mask & 1 ? 12 : 0, M: mask & 2 ? 12 : 0, Y: mask & 4 ? 12 : 0, W: w, K: k };
+        if (totalDrops(r) === 0) return;
+        var c = cost(r);
+        for (var iter = 0; iter < 400; iter++) {
+          var improved = false;
+          for (var i = 0; i < ids.length; i++) {
+            for (var j = 0; j < steps.length; j++) {
+              var v = r[ids[i]] + steps[j];
+              if (v < 0 || v > PAINTS[i].max) continue;
+              var cand = {};
+              ids.forEach(function (id) { cand[id] = r[id]; });
+              cand[ids[i]] = v;
+              var cc = cost(cand);
+              if (cc < c - 1e-9) { r = cand; c = cc; improved = true; }
+            }
+          }
+          if (!improved) break;
+        }
+        if (!best || c < best.dE) best = { recipe: r, dE: c };
+      });
+    });
+  }
+  best.rgb = mixRGB(best.recipe);
+  return best;
 }
 
 function rankFor(dE) {
@@ -164,7 +211,7 @@ function escapeHtml(s) {
 
 /* ================= 配合の答え合わせ（割合で比較） ================= */
 /* 色は配合の比率で決まるため、滴数ではなく割合で比較する */
-function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb) {
+function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb, targetLabel) {
   var maxShare = Math.max.apply(null, PAINTS.map(function (p) {
     return Math.max(share(target, p.id), share(mine, p.id));
   }));
@@ -176,13 +223,14 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb) {
       '<span class="rbar"><div style="width:' + (mineShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(mineShare * 100) + '%・' + mineDrops + '滴</span></span>' +
       '<span class="rbar"><div style="width:' + (targetShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(targetShare * 100) + '%・' + targetDrops + '滴</span></span></div>';
   });
-  return '<div class="recipe-legend"><span></span><span>' + escapeHtml(mineLabel) + '（' + toHex(mineRgb) + '）</span><span>見本の配合（' + toHex(targetRgb) + '）</span></div>' + rows;
+  return '<div class="recipe-legend"><span></span><span>' + escapeHtml(mineLabel) + '（' + toHex(mineRgb) + '）</span><span>' + escapeHtml(targetLabel || "見本の配合") + '（' + toHex(targetRgb) + '）</span></div>' + rows;
 }
 
 /* ================= 結果のシェア =================
-   URL のハッシュに「難易度・見本の配合・シェアした人の配合」を難読化して入れる。
+   URL のハッシュに「難易度・見本（配合または色）・シェアした人の配合」を難読化して入れる。
    例: result.html#r=XXXXXXXXXXXXXXXXXX （ゲーム画面への挑戦リンクも index.html#r=… で同じ形式）
-   中身（13 バイト）: [版, 難易度, 見本の滴数×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
+   中身（13 バイト）: [版, 種類, 見本×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
+     種類 0〜2 = 難易度（見本は滴数×5）、種類 3 = 色の見本（見本は R, G, B, 0, 0）
    これを固定キーとの XOR（直前の出力も混ぜる）で見えにくくし、URL 用の Base64 にする。
    答えが URL から一目で読めないようにするための難読化で、暗号ではない（ソースを読めば復元できる）。
    ΔE とランクは配合から計算し直すので URL には入れない。 */
@@ -190,6 +238,7 @@ var SITE_URL = "https://saxist07.github.io/choshoku-dojo/";
 var DIFFICULTIES = ["easy", "normal", "hard"];
 var DIFFICULTY_LABELS = { easy: "かんたん", normal: "ふつう", hard: "むずかしい" };
 var SHARE_VERSION = 2;  // 1: 旧計算（v1/ に凍結）、2: Kubelka-Munk
+var COLOR_TARGET_KIND = 3;
 var SHARE_KEY = [0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a, 0x7c, 0x15, 0xf3, 0x9c, 0xc0, 0x60, 0x5c];
 function siteBaseUrl() {
   // ローカル（file://）で開いているときも公開 URL で共有する
@@ -200,9 +249,15 @@ function shareChecksum(bytes) {
   for (var i = 0; i < bytes.length; i++) sum = (sum + bytes[i] * (i + 7)) % 256;
   return sum;
 }
+/* target は配合（{C, M, Y, W, K}）か、色の見本（{ rgb: [r, g, b] }。このとき difficulty は無視） */
 function buildShareHash(difficulty, target, mine) {
-  var bytes = [SHARE_VERSION, DIFFICULTIES.indexOf(difficulty)];
-  PAINTS.forEach(function (p) { bytes.push(target[p.id] || 0); });
+  var bytes = [SHARE_VERSION];
+  if (target.rgb) {
+    bytes.push(COLOR_TARGET_KIND, target.rgb[0], target.rgb[1], target.rgb[2], 0, 0);
+  } else {
+    bytes.push(DIFFICULTIES.indexOf(difficulty));
+    PAINTS.forEach(function (p) { bytes.push(target[p.id] || 0); });
+  }
   PAINTS.forEach(function (p) { bytes.push(mine ? mine[p.id] || 0 : 0); });
   bytes.push(shareChecksum(bytes));
   var out = "", prev = 0;
@@ -216,7 +271,7 @@ function buildShareHash(difficulty, target, mine) {
 function dropsFrom(bytes, offset) {
   var recipe = {};
   for (var i = 0; i < PAINTS.length; i++) {
-    if (bytes[offset + i] > MAX_DROPS) return null;
+    if (bytes[offset + i] > PAINTS[i].max) return null;
     recipe[PAINTS[i].id] = bytes[offset + i];
   }
   return recipe;
@@ -248,20 +303,33 @@ function redirectLegacyShare(page) {
   location.replace("v1/" + page + location.hash);
   return true;
 }
-/* 不正な値（形式違い・改変・範囲外・別の版）は null。シェアした人の配合は省略可（mine: null） */
+/* 不正な値（形式違い・改変・範囲外・別の版）は null。シェアした人の配合は省略可（mine: null）。
+   配合の見本: { difficulty, target: 配合, rgb: null, mine }
+   色の見本:   { difficulty: null, target: null, rgb: [r, g, b], mine } */
 function parseShareHash(hash) {
   var bytes = decodeShareBytes(hash);
   if (!bytes || bytes[0] !== SHARE_VERSION) return null;
+  var n = PAINTS.length;
+  var mine = dropsFrom(bytes, 2 + n);
+  if (!mine) return null;
+  mine = totalDrops(mine) > 0 ? mine : null;
+  if (bytes[1] === COLOR_TARGET_KIND) {
+    if (bytes[5] !== 0 || bytes[6] !== 0) return null;
+    return { difficulty: null, target: null, rgb: [bytes[2], bytes[3], bytes[4]], mine: mine };
+  }
   var difficulty = DIFFICULTIES[bytes[1]];
   if (!difficulty) return null;
-  var n = PAINTS.length;
-  var target = dropsFrom(bytes, 2), mine = dropsFrom(bytes, 2 + n);
-  if (!target || !mine || totalDrops(target) === 0) return null;
-  return { difficulty: difficulty, target: target, mine: totalDrops(mine) > 0 ? mine : null };
+  var target = dropsFrom(bytes, 2);
+  if (!target || totalDrops(target) === 0) return null;
+  return { difficulty: difficulty, target: target, rgb: null, mine: mine };
 }
-/* 見本と配合から ΔE とランクを計算する */
+/* parseShareHash の結果から見本を作る */
+function targetOfShared(shared) {
+  return shared.target ? targetFromRecipe(shared.target) : targetFromRgb(shared.rgb);
+}
+/* 見本（targetFromRecipe / targetFromRgb の結果）と配合から ΔE とランクを計算する */
 function judge(target, mine) {
-  var t = targetFromRecipe(target), m = targetFromRecipe(mine);
+  var t = target, m = targetFromRecipe(mine);
   var dE = deltaE00(m.lab, t.lab);
   return { target: t, mine: m, dE: dE, rank: rankFor(dE) };
 }

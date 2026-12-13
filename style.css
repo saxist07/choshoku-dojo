@@ -222,6 +222,9 @@ body.score-hidden .score-body { display: none; }
   display: flex; align-items: center; justify-content: center; padding: 0;
 }
 .step:active { transform: translateY(1px); }
+.step.step-10 { width: auto; border-radius: 999px; padding: 0 10px; font-size: .8rem; flex: none; }
+.paint-bulk { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; font-size: .76rem; color: var(--sub); }
+.paint-bulk .paint-max { margin-left: 4px; }
 .drops { font-weight: 900; font-size: 1.2rem; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
 .drops-unit { font-size: .74rem; color: var(--sub); }
 .paint-slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
@@ -316,3 +319,25 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .result-score .score-label { font-size: .9rem; font-weight: 900; color: var(--sub); }
 .result-score .score-main .score-num { font-size: 2.8rem; }
 .result-score .score-main .score-num small { font-size: 1.3rem; }
+
+/* ---------- 画像から見本の色を選ぶ（index.html） ---------- */
+.picker {
+  width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--ink); box-shadow: var(--shadow);
+  padding: 16px;
+}
+.picker::backdrop { background: rgba(0, 0, 0, .55); }
+.picker-note { font-size: .82rem; color: var(--sub); margin: 10px 0; }
+.picker-error { font-size: .88rem; color: var(--bad-ink); background: var(--bad-bg); border: 1px solid var(--bad-line); border-radius: 10px; padding: 8px 12px; }
+.picker-stage { display: flex; justify-content: center; background: var(--panel-2); border-radius: 10px; overflow: hidden; }
+.picker-stage canvas {
+  display: block; max-width: 100%; max-height: 55vh; width: auto; height: auto;
+  touch-action: none; cursor: crosshair;
+}
+.picker-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+#pickerLoupe { width: 64px; height: 64px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); image-rendering: pixelated; flex: none; }
+.picker-swatch { width: 64px; height: 64px; border-radius: 8px; border: 1px solid rgba(0,0,0,.18); background: repeating-conic-gradient(#c9ced2 0% 25%, #dde1e4 0% 50%) 0 0 / 16px 16px; flex: none; }
+.picker-foot .finish-btn { flex: 1; min-height: 3rem; }
+.finish-btn:disabled { opacity: .45; cursor: default; }
+.recipe-note { font-size: .82rem; color: var(--sub); margin: 0 0 6px; }
