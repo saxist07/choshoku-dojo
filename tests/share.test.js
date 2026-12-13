@@ -37,6 +37,7 @@ function el() {
 function load(pageScript, hash, exportNames, common = V2.common, search = "") {
   const els = {}, replaced = [], navigated = [];
   const seg = ["easy", "normal", "hard"].map((d) => { const e = el(); e["@data-diff"] = d; return e; });
+  if (pageScript.includes("data-mode")) { const g = el(); g["@data-mode"] = "gekimuzu"; seg.push(g); }
   const document = {
     getElementById: (id) => els[id] || (els[id] = el()),
     querySelector: () => el(),
@@ -146,7 +147,7 @@ const tests = {
     const r = load(indexScript, api.buildShareHash("easy", target, mine), IDX);
     assert.deepStrictEqual(r.api.state.target.recipe, target);
     assert.strictEqual(r.api.state.difficulty, "easy");
-    assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["true", "false", "false"]);
+    assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["true", "false", "false", "false"]);
     assert.strictEqual(r.els.sharedBanner.hidden, false);
     const j = r.api.judge(r.api.targetFromRecipe(target), mine);
     assert.strictEqual(r.els.sharedBannerText.textContent,
@@ -312,7 +313,7 @@ Object.assign(tests, {
     assert.strictEqual(r.api.state.target.recipe, null);
     assert.deepStrictEqual(r.api.state.target.rgb, rgb);
     assert.ok(r.api.state.target.best && r.api.state.target.best.dE < 5);
-    assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["false", "false", "false"]);
+    assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["false", "false", "false", "false"]);
     assert.strictEqual(r.els.sharedBannerTitle.textContent, "シェアされた見本です");
     assert.match(r.els.sharedBannerText.textContent, /^シェアした人の結果はランク[SABCD]（ΔE [\d.]+）。同じ色に挑戦してみよう！この色は 5 色の配合で ΔE [\d.]+ くらいまで近づけられる見込みです（探索で見つけた目安）。$/);
   },
@@ -370,7 +371,9 @@ Object.assign(tests, {
   "げきむず: ?mode=gekimuzu で開くと、減らせず・判定は 1 回だけ・ヒントなし"() {
     const r = load(indexScript, "", IDX, V2.common, "?mode=gekimuzu");
     assert.strictEqual(r.api.state.gekimuzu, true);
-    assert.strictEqual(r.els.gekimuzuBtn["@aria-pressed"], "true");
+    // 難易度の並びではげきむずだけが選ばれ、見本はむずかしいと同じ作り方
+    assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["false", "false", "false", "true"]);
+    assert.strictEqual(r.api.state.difficulty, "hard");
     assert.ok(r.api.canChange(1) && !r.api.canChange(-1) && !r.api.canChange(-10));
     r.api.state.drops = { C: 3, M: 0, Y: 0, W: 0, K: 0 };
     r.api.showResult();
@@ -395,6 +398,7 @@ Object.assign(tests, {
   "げきむず: シェアされたげきむずのリンクで開くと、げきむずで始まり URL にも残る"() {
     const r = load(indexScript, api.buildShareHash("hard", T, M, true), IDX);
     assert.strictEqual(r.api.state.gekimuzu, true);
+    assert.strictEqual(r.api.state.difficulty, "hard");
     assert.strictEqual(r.replaced[r.replaced.length - 1], "/choshoku-dojo/index.html?mode=gekimuzu");
     assert.match(r.els.sharedBannerText.textContent, /^シェアした人の結果はげきむずでランク/);
     // 通常のリンクなら、げきむずの URL で開いていても通常モードにする
@@ -405,7 +409,7 @@ Object.assign(tests, {
   "結果ページ: げきむずの結果はそう表示し、挑戦リンクもげきむずで開く"() {
     const h = api.buildShareHash("hard", T, M, true);
     const html = load(resultScript, h, "judge").els.resultCard.innerHTML;
-    assert.ok(html.includes("げきむず（塗料を戻せない一発勝負） ／ 色差"));
+    assert.ok(html.includes("／ げきむず（塗料を戻せない一発勝負）</div>") && !html.includes("難易度"));
     assert.ok(html.includes('href="index.html' + h + '">げきむずで同じ見本に挑戦する</a>'));
   },
 });

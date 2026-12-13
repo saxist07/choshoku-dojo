@@ -77,22 +77,22 @@ h2 {
 .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
 .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
 /* 見本色を指定ボタン：難易度の右、↻ の左（パソコン幅では 1 行）。
-   スマホ幅では 2 行にする：1 行目「タイトル … ↻」、2 行目「難易度＋見本色を指定」（横幅いっぱい） */
+   スマホ幅では 2 行にする：1 行目「タイトル … 見本色を指定 ↻」、2 行目「難易度 4 つ」（横幅いっぱい） */
 .btn.image-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; flex: none; }
-.app-header > #newTargetBtn, .app-header > #gekimuzuBtn { align-self: center; }
+.app-header > #newTargetBtn { align-self: center; }
 @media (max-width: 600px) {
-  .app-header > #gekimuzuBtn { order: 1; margin-left: auto; padding: 6px 12px; font-size: .82rem; }
+  .app-header h1 { font-size: 1.3rem; letter-spacing: .04em; }
+  .header-controls { display: contents; }
+  .header-controls .btn.image-btn { order: 1; margin-left: auto; align-self: center; padding: 6px 10px; gap: 4px; font-size: .82rem; }
   .app-header > #newTargetBtn { order: 1; }
-  .header-controls { order: 2; flex-basis: 100%; margin-left: 0; }
-  .header-controls .seg { flex: 1; min-width: 0; }
-  .header-controls .seg button { flex: 1; padding: 8px 4px; font-size: .8rem; white-space: nowrap; }
-  .btn.image-btn { padding: 6px 10px; gap: 4px; font-size: .82rem; }
+  .header-controls .seg { order: 2; flex-basis: 100%; min-width: 0; }
+  .header-controls .seg button { flex: 1 1 0; padding: 8px 2px; font-size: .8rem; white-space: nowrap; }
 }
 @media (max-width: 380px) { .header-controls .seg button { font-size: .74rem; } }
-/* とても狭い画面（〜340px）では、見本色を指定ボタンはアイコンだけにする */
-@media (max-width: 340px) {
+/* 狭い画面（〜350px）では、見本色を指定ボタンはアイコンだけにする */
+@media (max-width: 350px) {
   .btn.image-btn span { display: none; }
-  .btn.image-btn { width: 2.5rem; padding: 0; justify-content: center; }
+  .header-controls .btn.image-btn { width: 2.5rem; padding: 0; justify-content: center; }
 }
 .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 h2 .h2-sub, h3 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
@@ -376,8 +376,8 @@ a.finish-btn { display: flex; align-items: center; justify-content: center; text
 .recipe-note { font-size: .82rem; color: var(--sub); margin: 0 0 6px; }
 
 /* げきむず（塗料を戻せないモード） */
-.btn.geki-btn { flex: none; }
-.btn.geki-btn[aria-pressed="true"] { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+.seg button[data-mode="gekimuzu"] { color: var(--bad-ink); }
+.seg button[data-mode="gekimuzu"][aria-pressed="true"] { background: var(--bad-ink); color: var(--bad-bg); }
 .geki-only { display: none; }
 body.gekimuzu .geki-only { display: block; }
 .geki-note, .geki-score-note {
