@@ -147,7 +147,7 @@
       </footer>
     </main>
 
-    <script src="common.js?v=5"></script>
+    <script src="common.js?v=6"></script>
     <script>
       "use strict";
 
@@ -380,6 +380,13 @@
 
         var html = "";
 
+        // 色の見本で再現の限界（目安）に届いていたら、それ以上は足すよう勧めない（足すと離れるだけのため）
+        var t0 = state.target;
+        if (!t0.recipe && rankWithLimit(curDE, targetBest(t0).dE).reached) {
+          body.innerHTML = '<p class="guide-lead"><strong>再現の限界（目安）に届いています。</strong> この見本は 5 色の塗料では ΔE ' +
+            targetBest(t0).dE.toFixed(1) + ' くらいまでしか近づけられない色です。これ以上足すと離れやすいので、「これで完成」を押しましょう。</p>';
+          return;
+        }
         if (curDE <= 1.5) {
           html += '<p class="guide-lead"><strong>ほぼ一致しています！</strong> ΔE ' + curDE.toFixed(1) +
             ' は目視ではほぼ見分けがつかないレベルです。「これで完成」を押しましょう。</p>';
@@ -694,11 +701,11 @@
         var t = state.target;
         var r = rankWithLimit(dE, t.recipe ? null : t.best.dE);
 
-        var limitNote = t.recipe ? "" : '<br />この見本の再現の限界は ΔE ' + t.best.dE.toFixed(1) + ' です';
+        var limitNote = t.recipe ? "" : '<br />この見本の再現の限界の目安は ΔE ' + t.best.dE.toFixed(1) + ' です';
         var recipeHtml = t.recipe
           ? '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
             recipeCompareHtml("あなたの配合", state.drops, rgb, t.recipe, t.rgb) + '</div>'
-          : '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">5 色で作れる一番近い配合（ΔE ' + t.best.dE.toFixed(1) + '）</span></h3>' +
+          : '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">探索で見つけた一番近い配合（ΔE ' + t.best.dE.toFixed(1) + '）</span></h3>' +
             '<p class="recipe-note">見本の色は ' + toHex(t.rgb) + ' です。</p>' +
             recipeCompareHtml("あなたの配合", state.drops, rgb, t.best.recipe, t.best.rgb, "配合の一例") + '</div>';
 
@@ -747,7 +754,7 @@
         targetBest(t);
         var limit = t.best.dE <= 2
           ? "この色は 5 色の配合でほぼ再現できます。"
-          : "この色は 5 色の配合で ΔE " + t.best.dE.toFixed(1) + " まで近づけられます（それ以上は 5 色では再現できません）。";
+          : "この色は 5 色の配合で ΔE " + t.best.dE.toFixed(1) + " くらいまで近づけられる見込みです（探索で見つけた目安）。";
         showBanner(title, (lead || "") + limit);
         startTarget(t);
       }
@@ -820,7 +827,7 @@
          どこにも送信・保存せず、ダイアログを閉じたら画素データも破棄する。 */
       var PICKER_MAX_SIDE = 1600;   // 大きな写真は縮小して扱う（スマホのメモリ対策）
       var PICK_RADIUS = 2;          // タップした点の周り 5×5 ピクセルの平均を取る（写真のノイズ対策）
-      var picker = { base: null, rgb: null, source: null };  // source: "hex" | "image"
+      var picker = { base: null, rgb: null, source: null, loadId: 0 };  // source: "hex" | "image"、loadId: 最新の画像読み込みの番号
       var pickerDialog = document.getElementById("colorPicker");
       var pickerCanvas = document.getElementById("pickerCanvas");
       var pickerLoupe = document.getElementById("pickerLoupe");
@@ -828,16 +835,18 @@
       var hexInput = document.getElementById("hexInput");
       var colorInput = document.getElementById("colorInput");
 
-      /* (x, y) を中心に半径 r の正方形の平均色。画像の外ははみ出した分を除いて平均する */
+      /* (x, y) を中心に半径 r の正方形の平均色。画像の外ははみ出した分を除く。
+         透過画像に対応するため不透明度（アルファ）で重み付けし、範囲がすべて透明なら null を返す */
       function averageColor(data, width, height, x, y, r) {
-        var sum = [0, 0, 0], n = 0;
+        var sum = [0, 0, 0], weight = 0;
         for (var yy = Math.max(0, y - r); yy <= Math.min(height - 1, y + r); yy++) {
           for (var xx = Math.max(0, x - r); xx <= Math.min(width - 1, x + r); xx++) {
-            var i = (yy * width + xx) * 4;
-            sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; n++;
+            var i = (yy * width + xx) * 4, a = data[i + 3];
+            sum[0] += data[i] * a; sum[1] += data[i + 1] * a; sum[2] += data[i + 2] * a; weight += a;
           }
         }
-        return sum.map(function (v) { return Math.round(v / n); });
+        if (weight === 0) return null;
+        return sum.map(function (v) { return Math.round(v / weight); });
       }
       /* 選んだ色をプレビューに反映する。keepText: 入力中のカラーコード欄は書き換えない */
       function setPicked(rgb, source, keepText) {
@@ -852,6 +861,7 @@
         document.getElementById("pickerOk").disabled = !rgb;
       }
       function clearImage() {
+        picker.loadId++;  // 読み込み途中の画像があっても、完了時に捨てられるようにする
         picker.base = null;
         pickerCanvas.width = 0;
         pickerCanvas.height = 0;
@@ -878,9 +888,12 @@
       }
       function loadImage(file) {
         clearImage();
+        var id = picker.loadId;
         var url = URL.createObjectURL(file);
         var img = new Image();
         img.onload = function () {
+          // 読み込み中にダイアログを閉じた、または別の画像を選び直した場合は使わない
+          if (id !== picker.loadId || !pickerDialog.open) { URL.revokeObjectURL(url); return; }
           var k = Math.min(1, PICKER_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
           pickerCanvas.width = Math.max(1, Math.round(img.naturalWidth * k));
           pickerCanvas.height = Math.max(1, Math.round(img.naturalHeight * k));
@@ -893,6 +906,7 @@
         };
         img.onerror = function () {
           URL.revokeObjectURL(url);
+          if (id !== picker.loadId || !pickerDialog.open) return;
           showPickerError("この画像は読み込めませんでした。JPEG や PNG の画像をお試しください。");
         };
         img.src = url;
@@ -904,6 +918,11 @@
         var x = Math.min(w - 1, Math.max(0, Math.round((clientX - rect.left) * w / rect.width)));
         var y = Math.min(h - 1, Math.max(0, Math.round((clientY - rect.top) * h / rect.height)));
         var rgb = averageColor(picker.base.data, w, h, x, y, PICK_RADIUS);
+        if (!rgb) {
+          showPickerError("透明な部分は選べません。色のある場所をタップしてください。");
+          return;
+        }
+        document.getElementById("pickerError").hidden = true;
         var ctx = pickerCanvas.getContext("2d");
         ctx.putImageData(picker.base, 0, 0);
         // ルーペ：選んだ点の周り 15×15 ピクセルを拡大表示（中央の枠が平均を取る範囲）

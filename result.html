@@ -43,7 +43,7 @@
       </footer>
     </main>
 
-    <script src="common.js?v=5"></script>
+    <script src="common.js?v=6"></script>
     <script>
       "use strict";
 
@@ -66,7 +66,7 @@
         var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine);
         var recipeHtml;
         if (isColor) {
-          recipeHtml = '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">5 色で作れる一番近い配合（ΔE ' + best.dE.toFixed(1) + '）</span></h3>' +
+          recipeHtml = '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">探索で見つけた一番近い配合（ΔE ' + best.dE.toFixed(1) + '）</span></h3>' +
             '<p class="recipe-note">見本の色は ' + toHex(j.target.rgb) + ' です。</p>' +
             recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, best.recipe, best.rgb, "配合の一例") + '</div>';
         } else {
