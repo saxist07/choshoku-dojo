@@ -76,7 +76,7 @@ h2 {
 .app-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 4px 2px 0; }
 .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
 .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
-/* 画像から見本色ボタン：難易度の右、↻ の左。狭い画面ではこのボタンと ↻ が次の行（右寄せ）に回る */
+/* 見本色を指定ボタン：難易度の右、↻ の左。狭い画面ではこのボタンと ↻ が次の行（右寄せ）に回る */
 .header-controls { flex-wrap: wrap; justify-content: flex-end; }
 .btn.image-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; }
 .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
