@@ -163,40 +163,88 @@ function targetFromRgb(rgb) {
 }
 
 /* 5 色で作れる、指定した色に一番近い配合を探す（色の見本の「再現の限界」と「配合の一例」用）。
-   原色の組み合わせ × 白・黒の有無から始めて、各色を ±1〜4 滴ずつ動かす山登りを繰り返す。
+   近似探索なので最適とは限らない（そのため画面では「目安」として案内する）。
+   1. 原色の組み合わせ × 白の量 × 黒の有無から始めて、1 色ずつ ±1〜16 滴動かす山登り
+   2. 良かった候補を、2 色を同時に動かす手と、全体を拡大・縮小する手（割合を細かく合わせる）でさらに詰める
    色は配合の割合で決まるので、滴数の上限（各色の max）の範囲で十分細かく探せる。 */
 function bestRecipeFor(lab) {
   var ids = PAINTS.map(function (p) { return p.id; });
-  var steps = [-16, -8, -4, -2, -1, 1, 2, 4, 8, 16];
+  var n = ids.length;
   function cost(r) {
     var rgb = mixRGB(r);
     return rgb ? deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), lab) : Infinity;
   }
-  var best = null;
+  function valid(r) {
+    var total = 0;
+    for (var i = 0; i < n; i++) {
+      if (r[ids[i]] < 0 || r[ids[i]] > PAINTS[i].max) return false;
+      total += r[ids[i]];
+    }
+    return total > 0;
+  }
+  function copy(r) { var c = {}; ids.forEach(function (id) { c[id] = r[id]; }); return c; }
+  // neighbors(r) が返す候補のうち良くなるものへ移り続ける
+  function climb(r, c, neighbors) {
+    for (var iter = 0; iter < 500; iter++) {
+      var improved = false;
+      neighbors(r).forEach(function (cand) {
+        if (!valid(cand)) return;
+        var cc = cost(cand);
+        if (cc < c - 1e-9) { r = cand; c = cc; improved = true; }
+      });
+      if (!improved || c < 0.01) break;
+    }
+    return { recipe: r, dE: c };
+  }
+  var singleSteps = [-16, -8, -4, -2, -1, 1, 2, 4, 8, 16];
+  function singleMoves(r) {
+    var list = [];
+    ids.forEach(function (id) {
+      singleSteps.forEach(function (d) { var c = copy(r); c[id] += d; list.push(c); });
+    });
+    return list;
+  }
+  var pairSteps = [-2, -1, 1, 2];
+  var scales = [0.5, 0.75, 0.9, 1.1, 1.25, 1.5, 2];
+  function fineMoves(r) {
+    var list = singleMoves(r);
+    for (var i = 0; i < n; i++) {
+      for (var j = i + 1; j < n; j++) {
+        pairSteps.forEach(function (a) {
+          pairSteps.forEach(function (b) {
+            var c = copy(r); c[ids[i]] += a; c[ids[j]] += b; list.push(c);
+          });
+        });
+      }
+    }
+    scales.forEach(function (k) {
+      var c = {};
+      ids.forEach(function (id) { c[id] = Math.round(r[id] * k); });
+      list.push(c);
+    });
+    return list;
+  }
+
+  var results = [];
   for (var mask = 0; mask < 8; mask++) {
-    [0, 12, maxDropsOf("W")].forEach(function (w) {  // 淡い色は白を多くしないと届かないので、白を上限まで入れた出発点も試す
+    [0, 12, 100, maxDropsOf("W")].forEach(function (w) {  // 淡い色は白を多くしないと届かないので、白の多い出発点も試す
       [0, 1].forEach(function (k) {
         var r = { C: mask & 1 ? 12 : 0, M: mask & 2 ? 12 : 0, Y: mask & 4 ? 12 : 0, W: w, K: k };
-        if (totalDrops(r) === 0) return;
-        var c = cost(r);
-        for (var iter = 0; iter < 400; iter++) {
-          var improved = false;
-          for (var i = 0; i < ids.length; i++) {
-            for (var j = 0; j < steps.length; j++) {
-              var v = r[ids[i]] + steps[j];
-              if (v < 0 || v > PAINTS[i].max) continue;
-              var cand = {};
-              ids.forEach(function (id) { cand[id] = r[id]; });
-              cand[ids[i]] = v;
-              var cc = cost(cand);
-              if (cc < c - 1e-9) { r = cand; c = cc; improved = true; }
-            }
-          }
-          if (!improved) break;
-        }
-        if (!best || c < best.dE) best = { recipe: r, dE: c };
+        if (!valid(r)) return;
+        results.push(climb(r, cost(r), singleMoves));
       });
     });
+  }
+  results.sort(function (a, b) { return a.dE - b.dE; });
+  // 上位の候補だけを細かい手で詰める（重複は除く）
+  var seen = {}, best = null;
+  for (var i = 0, refined = 0; i < results.length && refined < 12; i++) {
+    var key = JSON.stringify(results[i].recipe);
+    if (seen[key]) continue;
+    seen[key] = true;
+    refined++;
+    var f = climb(results[i].recipe, results[i].dE, fineMoves);
+    if (!best || f.dE < best.dE) best = f;
   }
   best.rgb = mixRGB(best.recipe);
   return best;
@@ -218,7 +266,7 @@ function rankWithLimit(dE, limitDE) {
   if (limitDE == null || limitDE <= 2 || dE > limitDE + LIMIT_MARGIN) return r;
   return {
     rank: r.rank, reached: true, title: "再現の限界に到達！",
-    comment: "この見本は 5 色の塗料では再現しきれない色です（作れる限界は ΔE " + limitDE.toFixed(1) + "）。あなたの調色は、その限界まで近づいています。"
+    comment: "この見本は 5 色の塗料では再現しきれない色です（作れる限界の目安は ΔE " + limitDE.toFixed(1) + "）。あなたの調色は、その限界まで近づいています。"
   };
 }
 

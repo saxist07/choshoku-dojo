@@ -263,12 +263,43 @@ Object.assign(tests, {
       assert.strictEqual(r.api.parseHexColor(t), null, "弾くべき: " + t));
   },
   "画像の色の取り出し: 周りの平均を取り、画像の端でははみ出しを除く"() {
-    // 3×3 の画像。中央だけ赤、ほかは黒
+    // 3×3 の不透明な画像。中央だけ赤、ほかは黒
     const data = new Uint8ClampedArray(3 * 3 * 4);
+    for (let i = 0; i < 9; i++) data[i * 4 + 3] = 255;
     data.set([255, 0, 0, 255], (1 * 3 + 1) * 4);
     assert.deepStrictEqual(api.averageColor(data, 3, 3, 1, 1, 0), [255, 0, 0]);
     assert.deepStrictEqual(api.averageColor(data, 3, 3, 1, 1, 1), [28, 0, 0]);   // 9 ピクセルの平均
     assert.deepStrictEqual(api.averageColor(data, 3, 3, 0, 0, 1), [64, 0, 0]);   // 角は 4 ピクセルの平均
+  },
+  "画像の色の取り出し: 透過画像は不透明度で重み付けし、透明な所は平均に入れない・全部透明なら null"() {
+    // 3×3。中央は不透明な赤、右上は半透明（α=128）の青、ほかは完全に透明（RGB は 0）
+    const data = new Uint8ClampedArray(3 * 3 * 4);
+    data.set([255, 0, 0, 255], (1 * 3 + 1) * 4);
+    data.set([0, 0, 255, 128], (0 * 3 + 2) * 4);
+    assert.deepStrictEqual(api.averageColor(data, 3, 3, 1, 1, 1), [170, 0, 85]);  // 赤 255:青 128 の重み
+    assert.strictEqual(api.averageColor(data, 3, 3, 0, 2, 0), null);              // 透明な点
+    assert.deepStrictEqual(api.averageColor(data, 3, 3, 0, 0, 1), [255, 0, 0]);   // 角：透明 3 つは無視
+  },
+  "一番近い配合の探索: 作れる色を見逃さない（#8A9897 = C3 M2 Y2 W127 で完全一致）"() {
+    const b = api.bestRecipeFor(api.targetFromRgb([0x8a, 0x98, 0x97]).lab);
+    assert.ok(b.dE < 0.1, "#8A9897 の探索結果 ΔE " + b.dE.toFixed(2));
+    // ランダムに作った配合の色も、ほぼ見つけられる
+    let seed = 7; const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const ri = (a, b) => a + Math.floor(rand() * (b - a + 1));
+    for (let i = 0; i < 40; i++) {
+      const r = { C: rand() < 0.6 ? ri(1, 20) : 0, M: rand() < 0.6 ? ri(1, 20) : 0, Y: rand() < 0.6 ? ri(1, 20) : 0, W: rand() < 0.7 ? ri(1, 200) : 0, K: rand() < 0.3 ? ri(1, 5) : 0 };
+      if (Object.values(r).every((v) => v === 0)) continue;
+      const found = api.bestRecipeFor(api.targetFromRecipe(r).lab);
+      assert.ok(found.dE < 1, JSON.stringify(r) + " を見逃した: ΔE " + found.dE.toFixed(2));
+    }
+  },
+  "ヒント: 色の見本で再現の限界に届いたら、それ以上足すよう勧めない"() {
+    const r = load(indexScript, api.buildShareHash(null, { rgb: [255, 255, 255] }), IDX);
+    r.api.state.drops = { C: 0, M: 0, Y: 0, W: 40, K: 0 };
+    r.api.buildGuide();
+    const html = r.els.guideBody.innerHTML;
+    assert.ok(html.includes("再現の限界（目安）に届いています"), html.slice(0, 120));
+    assert.ok(!html.includes("data-apply"), "足す一手のボタンを出さない");
   },
   "ゲーム画面: 色の見本のリンクで開くと、難易度なし・再現の限界つきで始まる"() {
     const rgb = [233, 190, 160];
@@ -278,14 +309,14 @@ Object.assign(tests, {
     assert.ok(r.api.state.target.best && r.api.state.target.best.dE < 5);
     assert.deepStrictEqual(r.seg.map((s) => s["@aria-pressed"]), ["false", "false", "false"]);
     assert.strictEqual(r.els.sharedBannerTitle.textContent, "シェアされた見本です");
-    assert.match(r.els.sharedBannerText.textContent, /^シェアした人の結果はランク[SABCD]（ΔE [\d.]+）。同じ色に挑戦してみよう！この色は 5 色の配合で ΔE [\d.]+ まで近づけられます/);
+    assert.match(r.els.sharedBannerText.textContent, /^シェアした人の結果はランク[SABCD]（ΔE [\d.]+）。同じ色に挑戦してみよう！この色は 5 色の配合で ΔE [\d.]+ くらいまで近づけられる見込みです（探索で見つけた目安）。$/);
   },
   "ゲーム画面: 色の見本の判定は配合の一例で答え合わせし、シェアは色の見本で送る"() {
     const r = load(indexScript, api.buildShareHash(null, { rgb: [233, 190, 160] }), IDX);
     r.api.state.drops = { C: 0, M: 1, Y: 3, W: 60, K: 0 };
     r.api.showResult();
     const html = r.els.resultPanel.innerHTML;
-    assert.ok(html.includes("近づけるための配合の一例") && html.includes("配合の一例（#") && html.includes("この見本の再現の限界は ΔE"));
+    assert.ok(html.includes("近づけるための配合の一例") && html.includes("配合の一例（#") && html.includes("この見本の再現の限界の目安は ΔE"));
     const intent = new URL(html.match(/href="([^"]+)"/)[1].replace(/&amp;/g, "&"));
     assert.match(intent.searchParams.get("text"), /色の見本でランク.*同じ色に挑戦してみて/);
     const shared = api.parseShareHash(new URL(intent.searchParams.get("url")).hash);
@@ -298,7 +329,7 @@ Object.assign(tests, {
     r.api.state.drops = { C: 0, M: 0, Y: 0, W: 10, K: 0 };
     r.api.showResult();
     let html = r.els.resultPanel.innerHTML;
-    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界は ΔE 2.4"));
+    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界の目安は ΔE 2.4"));
     // 限界から遠いときは普通の結果
     r.api.state.drops = { C: 0, M: 0, Y: 1, W: 10, K: 0 };
     r.api.showResult();
@@ -311,7 +342,7 @@ Object.assign(tests, {
     // 結果ページでも同じ
     r = load(resultScript, api.buildShareHash(null, { rgb: [255, 255, 255] }, { C: 0, M: 0, Y: 0, W: 10, K: 0 }), "judge");
     html = r.els.resultCard.innerHTML;
-    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界は ΔE 2.4"));
+    assert.ok(html.includes('<div class="rank">A</div>') && html.includes("再現の限界に到達！") && html.includes("作れる限界の目安は ΔE 2.4"));
   },
   "結果ページ: 色の見本は「色の見本」「同じ色に挑戦する」と配合の一例を出す"() {
     const h = api.buildShareHash(null, { rgb: [233, 190, 160] }, { C: 0, M: 1, Y: 3, W: 60, K: 0 });
