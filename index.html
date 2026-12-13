@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=1" />
+    <link rel="stylesheet" href="style.css?v=2" />
   </head>
   <body class="score-hidden">
     <main>
@@ -599,7 +599,7 @@
       function shareIntentUrl(rank, dE) {
         var text = "模型調色道場でランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！同じ見本に挑戦してみて #模型調色道場";
         var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, state.target.recipe, state.drops);
-        return "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
+        return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 
       function startTarget(target) {
