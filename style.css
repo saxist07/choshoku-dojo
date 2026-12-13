@@ -76,9 +76,23 @@ h2 {
 .app-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 4px 2px 0; }
 .app-header h1 { font-size: 1.5rem; font-weight: 900; margin: 0; letter-spacing: .08em; }
 .header-controls { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
-/* 見本色を指定ボタン：難易度の右、↻ の左。狭い画面ではこのボタンと ↻ が次の行（右寄せ）に回る */
-.header-controls { flex-wrap: wrap; justify-content: flex-end; }
-.btn.image-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; }
+/* 見本色を指定ボタン：難易度の右、↻ の左（パソコン幅では 1 行）。
+   スマホ幅では 2 行にする：1 行目「タイトル … ↻」、2 行目「難易度＋見本色を指定」（横幅いっぱい） */
+.btn.image-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; flex: none; }
+.app-header > #newTargetBtn { align-self: center; }
+@media (max-width: 600px) {
+  .app-header > #newTargetBtn { order: 1; margin-left: auto; }
+  .header-controls { order: 2; flex-basis: 100%; margin-left: 0; }
+  .header-controls .seg { flex: 1; min-width: 0; }
+  .header-controls .seg button { flex: 1; padding: 8px 4px; font-size: .8rem; white-space: nowrap; }
+  .btn.image-btn { padding: 6px 10px; gap: 4px; font-size: .82rem; }
+}
+@media (max-width: 380px) { .header-controls .seg button { font-size: .74rem; } }
+/* とても狭い画面（〜340px）では、見本色を指定ボタンはアイコンだけにする */
+@media (max-width: 340px) {
+  .btn.image-btn span { display: none; }
+  .btn.image-btn { width: 2.5rem; padding: 0; justify-content: center; }
+}
 .btn.icon-btn { width: 2.5rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 h2 .h2-sub, h3 .h2-sub { font-size: .78rem; font-weight: 500; color: var(--sub); margin-left: 8px; }
 
