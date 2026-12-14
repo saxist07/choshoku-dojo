@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="stylesheet" href="style.css?v=11" />
   </head>
   <body class="score-hidden">
     <main>
@@ -89,6 +89,10 @@
           <h2>塗料パレット<span class="h2-sub">滴数で配合します</span></h2>
           <button type="button" class="btn" id="resetBtn">配合リセット</button>
         </div>
+        <div class="seg palette-seg" role="group" aria-label="使う塗料（選ぶと新しい見本になります）">
+          <button type="button" data-palette="basic" aria-pressed="true">基本 5 色<small>三原色＋白・黒</small></button>
+          <button type="button" data-palette="pro" aria-pressed="false">実践 11 色<small>中間色・ブラウンあり</small></button>
+        </div>
         <p class="geki-only geki-note">げきむず：実際の調色と同じく、入れた塗料は戻せません。一致度とヒントは使えず、判定は 1 回だけです。</p>
         <div id="paintRows"></div>
         <div class="mixbar-wrap">
@@ -150,7 +154,7 @@
       </footer>
     </main>
 
-    <script src="common.js?v=7"></script>
+    <script src="common.js?v=8"></script>
     <script>
       "use strict";
 
@@ -159,7 +163,7 @@
         difficulty: "normal",
         gekimuzu: false,    // 塗料を戻せないモード（難易度の「げきむず」。見本はむずかしいと同じ。URL の ?mode=gekimuzu と連動）
         finished: false,    // げきむずで判定済み（それ以上は塗料を足せない）
-        drops: { C: 0, M: 0, Y: 0, W: 0, K: 0 },
+        drops: emptyDrops(),  // パレット（common.js の PAINTS。URL の ?palette=pro で実践 11 色）の塗料ごとの滴数
         target: null,       // { recipe, rgb, lab }
         bestDE: null
       };
@@ -179,8 +183,10 @@
          明度の下限（L 30）は、真っ暗な見本ばかりにならないようにするため。 */
       function genTarget() {
         for (var attempt = 0; attempt < 120; attempt++) {
-          var recipe = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
-          var order = pickN(["C", "M", "Y"], 3);
+          var recipe = emptyDrops();
+          // 主役・くすませ役の候補は有彩色（基本 5 色なら三原色、実践 11 色なら中間色やブラウンも）
+          var chromatic = PAINTS.filter(function (p) { return p.id !== "W" && p.id !== "K"; }).map(function (p) { return p.id; });
+          var order = pickN(chromatic, chromatic.length);
           if (state.difficulty === "easy") {
             order.slice(0, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
             if (Math.random() < 0.45) recipe.W = rnd(4, 14);
@@ -347,14 +353,16 @@
           // 最初の一手：
           // - 5 色で作れる一番近い配合が白主体（白が 75% 以上）なら、白をその量だけ入れてベースにする。
           //   淡い色は原色の着色力が強いので、白をたっぷり入れてから原色を 1 滴ずつ足さないと届かない
-          // - それ以外は、単色で一番近い原色を 15 滴（黒は勧めない）
+          // - それ以外は、単色で一番近い有彩色を 15 滴（黒は勧めない）
           var best = null;
           var ideal = targetBest(state.target);
           if (share(ideal.recipe, "W") >= 0.75) {
             best = { paint: paintById("W"), n: Math.max(40, Math.floor(ideal.recipe.W / 10) * 10) };
           } else {
-            ["C", "M", "Y"].forEach(function (id) {
-              var trial = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+            PAINTS.forEach(function (p) {
+              var id = p.id;
+              if (id === "W" || id === "K") return;
+              var trial = {};
               trial[id] = 15;
               var rgb = mixRGB(trial);
               var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), state.target.lab);
@@ -363,7 +371,7 @@
           }
           var lead = best.paint.id === "W"
             ? '淡い色や灰色に近い色は、まず<strong>ホワイト</strong>をたっぷり入れてベースにし、原色を 1 滴ずつ足していくのが近道です。'
-            : 'まずは見本に一番近い原色から始めるのがコツです。この見本なら <strong>' + escapeHtml(best.paint.name) + '</strong> から入るのが近道です。';
+            : 'まずは見本に一番近い' + (PALETTE === "pro" ? '色の塗料' : '原色') + 'から始めるのがコツです。この見本なら <strong>' + escapeHtml(best.paint.name) + '</strong> から入るのが近道です。';
           body.innerHTML =
             '<p class="guide-lead">' + lead + '</p>' +
             '<div class="moves"><button type="button" class="move" data-apply="' + best.paint.id + ':' + best.n + '">' +
@@ -388,7 +396,7 @@
         // 色の見本で再現の限界（目安）に届いていたら、それ以上は足すよう勧めない（足すと離れるだけのため）
         var t0 = state.target;
         if (!t0.recipe && rankWithLimit(curDE, targetBest(t0).dE).reached) {
-          body.innerHTML = '<p class="guide-lead"><strong>再現の限界（目安）に届いています。</strong> この見本は 5 色の塗料では ΔE ' +
+          body.innerHTML = '<p class="guide-lead"><strong>再現の限界（目安）に届いています。</strong> この見本は ' + PAINTS.length + ' 色の塗料では ΔE ' +
             targetBest(t0).dE.toFixed(1) + ' くらいまでしか近づけられない色です。これ以上足すと離れやすいので、「これで完成」を押しましょう。</p>';
           return;
         }
@@ -737,7 +745,7 @@
         panel.innerHTML =
           '<div class="result-head"><div class="rank">' + r.rank + '</div>' +
           '<div><div class="r-title">' + r.title + '</div>' +
-          '<div class="r-sub">' + (state.gekimuzu ? 'げきむず ／ ' : '') + '色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%' + limitNote + '</div></div></div>' +
+          '<div class="r-sub">' + (state.gekimuzu ? 'げきむず ／ ' : '') + (PALETTE === "pro" ? '実践 11 色 ／ ' : '') + '色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%' + limitNote + '</div></div></div>' +
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
           '<a class="btn share-btn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
           recipeHtml;
@@ -748,19 +756,18 @@
       function shareIntentUrl(rank, dE) {
         var t = state.target;
         var result = "ランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！";
-        var text = state.gekimuzu
-          ? "模型調色道場【げきむず】" + (t.recipe ? "" : "の色の見本") + "で" + result +
-            "入れた塗料は戻せない一発勝負。" + (t.recipe ? "同じ見本" : "同じ色") + "に挑戦してみて #模型調色道場"
-          : t.recipe
-            ? "模型調色道場で" + result + "同じ見本に挑戦してみて #模型調色道場"
-            : "模型調色道場の色の見本で" + result + "同じ色に挑戦してみて #模型調色道場";
-        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops, state.gekimuzu);
+        var tags = [];
+        if (state.gekimuzu) tags.push("げきむず");
+        if (PALETTE === "pro") tags.push("実践11色");
+        var text = "模型調色道場" + (tags.length ? "【" + tags.join("・") + "】" : "") + (t.recipe ? "" : "の色の見本") + "で" + result +
+          (state.gekimuzu ? "入れた塗料は戻せない一発勝負。" : "") + (t.recipe ? "同じ見本" : "同じ色") + "に挑戦してみて #模型調色道場";
+        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops, state.gekimuzu, PALETTE);
         return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 
       function startTarget(target) {
         state.target = target;
-        state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+        state.drops = emptyDrops();
         state.bestDE = null;
         state.finished = false;
         updateDifficultyButtons();
@@ -772,18 +779,18 @@
         document.getElementById("sharedBannerText").textContent = text;
         document.getElementById("sharedBanner").hidden = false;
       }
-      /* 見本に対する「5 色で作れる一番近い配合」。見本ごとに 1 回だけ計算して持っておく */
+      /* 見本に対する「今のパレットで作れる一番近い配合」。見本ごとに 1 回だけ計算して持っておく */
       function targetBest(t) {
         if (!t.best) t.best = t.recipe ? { recipe: t.recipe, rgb: t.rgb, dE: 0 } : bestRecipeFor(t.lab);
         return t.best;
       }
-      /* 色の見本（配合のない見本）で始める。5 色で作れる一番近い配合を探して、再現の限界を案内する */
+      /* 色の見本（配合のない見本）で始める。今のパレットで作れる一番近い配合を探して、再現の限界を案内する */
       function startColorTarget(rgb, title, lead) {
         var t = targetFromRgb(rgb);
         targetBest(t);
         var limit = t.best.dE <= 2
-          ? "この色は 5 色の配合でほぼ再現できます。"
-          : "この色は 5 色の配合で ΔE " + t.best.dE.toFixed(1) + " くらいまで近づけられる見込みです（探索で見つけた目安）。";
+          ? "この色は " + PAINTS.length + " 色の配合でほぼ再現できます。"
+          : "この色は " + PAINTS.length + " 色の配合で ΔE " + t.best.dE.toFixed(1) + " くらいまで近づけられる見込みです（探索で見つけた目安）。";
         showBanner(title, (lead || "") + limit);
         startTarget(t);
       }
@@ -793,7 +800,7 @@
       }
       /* げきむずならげきむずだけを選択。色の見本には難易度がないので、ほかのボタンは選択しない */
       function updateDifficultyButtons() {
-        var btns = document.querySelectorAll(".seg button");
+        var btns = document.querySelectorAll(".app-header .seg button");
         var hasDifficulty = !state.target || !!state.target.recipe;
         for (var i = 0; i < btns.length; i++) {
           var on = btns[i].getAttribute("data-mode") === "gekimuzu"
@@ -809,7 +816,23 @@
         if (on) state.difficulty = "hard";
         document.body.classList.toggle("gekimuzu", on);
         updateDifficultyButtons();
-        var search = on ? "?mode=gekimuzu" : "";
+        syncUrl();
+      }
+      /* パレット（基本 5 色／実践 11 色）の切り替え。塗料の行を作り直し、URL の ?palette=pro にも反映する */
+      function usePalette(name) {
+        setPalette(name);
+        var btns = document.querySelectorAll(".palette-seg button");
+        for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-palette") === PALETTE ? "true" : "false");
+        buildPaintRows();
+        state.drops = emptyDrops();
+        syncUrl();
+      }
+      /* 今のモードとパレットを URL のクエリに反映する（開き直しやブックマークで同じ設定になるように） */
+      function syncUrl() {
+        var params = [];
+        if (state.gekimuzu) params.push("mode=gekimuzu");
+        if (PALETTE === "pro") params.push("palette=pro");
+        var search = params.length ? "?" + params.join("&") : "";
         if (location.search !== search) history.replaceState(null, "", location.pathname + search + location.hash);
       }
       /* シェアされた URL で開かれたら、その見本で始める。成功したら true */
@@ -819,7 +842,8 @@
         if (!shared) return false;
         // ハッシュは消しておく（見本を変えたあとに古い URL が残らないように）
         history.replaceState(null, "", location.pathname + location.search);
-        setGekimuzu(shared.gekimuzu);  // シェアした人と同じモードで挑戦する
+        setGekimuzu(shared.gekimuzu);  // シェアした人と同じモード・パレットで挑戦する
+        if (shared.palette !== PALETTE) usePalette(shared.palette);
         var who = "";
         if (shared.mine) {
           var j = judge(targetOfShared(shared), shared.mine);
@@ -836,12 +860,16 @@
       }
 
       /* ================= 初期化 ================= */
-      buildPaintRows();
-      setGekimuzu(/(?:^\?|&)mode=gekimuzu(?:&|$)/.test(location.search));
+      // URL のクエリ（?mode=gekimuzu、?palette=pro）は、書き換える前にまとめて読む
+      var startGeki = /(?:^\?|&)mode=gekimuzu(?:&|$)/.test(location.search);
+      var startPalette = /(?:^\?|&)palette=pro(?:&|$)/.test(location.search) ? "pro" : "basic";
+      state.gekimuzu = startGeki;
+      usePalette(startPalette);
+      setGekimuzu(startGeki);
       if (!applySharedHash()) startTarget(genTarget());
       window.addEventListener("hashchange", applySharedHash);
 
-      var segBtns = document.querySelectorAll(".seg button");
+      var segBtns = document.querySelectorAll(".app-header .seg button");
       for (var i = 0; i < segBtns.length; i++) {
         segBtns[i].addEventListener("click", function () {
           var geki = this.getAttribute("data-mode") === "gekimuzu";
@@ -849,6 +877,17 @@
           if (!geki) state.difficulty = this.getAttribute("data-diff");
           updateDifficultyButtons();
           newTarget();
+        });
+      }
+      var paletteBtns = document.querySelectorAll(".palette-seg button");
+      for (var pi = 0; pi < paletteBtns.length; pi++) {
+        paletteBtns[pi].addEventListener("click", function () {
+          var name = this.getAttribute("data-palette");
+          if (name === PALETTE) return;
+          usePalette(name);
+          // 配合の見本は新しい見本に、色の見本は同じ色のまま、このパレットでの限界を出し直す
+          if (state.target.recipe) newTarget();
+          else startColorTarget(state.target.rgb, "パレットを切り替えました", "");
         });
       }
       var guideToggleBtn = document.getElementById("guideToggle");
@@ -1066,7 +1105,7 @@
       refreshStuck();
       document.getElementById("resetBtn").addEventListener("click", function () {
         if (state.gekimuzu) return;  // げきむずでは戻せない（ボタンも隠している）
-        state.drops = { C: 0, M: 0, Y: 0, W: 0, K: 0 };
+        state.drops = emptyDrops();
         state.bestDE = null;
         hideResult();
         render();

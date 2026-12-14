@@ -1,8 +1,10 @@
 /* 模型調色道場：index.html（ゲーム）と result.html（シェアされた結果）で共通のデータと計算 */
 "use strict";
 
-/* ================= 塗料データ（実在の顔料三原色に寄せたチップ色） ================= */
-var PAINTS = [
+/* ================= 塗料データ（実在の顔料に寄せたチップ色） =================
+   パレットは 2 種類: 基本 5 色（三原色＋白黒）と、中間色を足した実践 11 色。
+   ALL_PAINTS は全塗料（混色の計算用）、PAINTS は今のパレットの塗料（画面・探索・シェア用。setPalette で切り替える） */
+var ALL_PAINTS = [
   {
     id: "C", name: "シアン", css: "#008ed0",
     sub: "純色シアン相当（フタロシアニン系）",
@@ -28,10 +30,58 @@ var PAINTS = [
     id: "K", name: "ブラック", css: "#1a1a1e",
     sub: "一般的なブラック",
     chip: [26, 26, 30]
+  },
+  // ---- ここから実践パレットだけの中間色（原色を混ぜて作るより鮮やか。濁らせ役にも使える） ----
+  {
+    id: "OY", name: "オレンジイエロー", css: "#f7a600",
+    sub: "赤みの黄",
+    chip: [247, 166, 0]
+  },
+  {
+    id: "O", name: "オレンジ", css: "#ee6414",
+    sub: "鮮やかな橙",
+    chip: [238, 100, 20]
+  },
+  {
+    id: "G", name: "グリーン", css: "#00a050",
+    sub: "鮮やかな緑",
+    chip: [0, 160, 80]
+  },
+  {
+    id: "P", name: "パープル", css: "#7d2373",
+    sub: "赤みの紫",
+    chip: [125, 35, 115]
+  },
+  {
+    id: "V", name: "バイオレット", css: "#4b2d96",
+    sub: "青みの紫",
+    chip: [75, 45, 150]
+  },
+  {
+    id: "BR", name: "ブラウン", css: "#693c23",
+    sub: "茶色。黒より穏やかに濁らせる",
+    chip: [105, 60, 35]
   }
 ];
-var MAX_DROPS = 40;  // 白以外の 1 色あたりの上限（白は PAINTS の max）
-PAINTS.forEach(function (p) { if (!p.max) p.max = MAX_DROPS; });
+var MAX_DROPS = 40;  // 白以外の 1 色あたりの上限（白は max）
+ALL_PAINTS.forEach(function (p) { if (!p.max) p.max = MAX_DROPS; });
+function paintsOf(ids) { return ids.map(function (id) { return paintById(id); }); }
+var PALETTES = {
+  basic: paintsOf(["C", "M", "Y", "W", "K"]),
+  pro: paintsOf(["C", "M", "Y", "OY", "O", "G", "P", "V", "BR", "W", "K"])
+};
+var PALETTE_LABELS = { basic: "基本 5 色", pro: "実践 11 色" };
+var PALETTE = "basic";
+var PAINTS = PALETTES.basic;
+function setPalette(name) {
+  PALETTE = PALETTES[name] ? name : "basic";
+  PAINTS = PALETTES[PALETTE];
+}
+function emptyDrops() {
+  var d = {};
+  PAINTS.forEach(function (p) { d[p.id] = 0; });
+  return d;
+}
 function maxDropsOf(id) { return paintById(id).max; }
 
 /* ================= 色計算ユーティリティ ================= */
@@ -47,12 +97,12 @@ function linearToSrgb(v) {
 // 各塗料の反射率（線形RGB、下限を設けて完全な潰れを防ぐ）と、Kubelka-Munk の K/S（吸収と散乱の比）
 function ksFromReflectance(r) { return (1 - r) * (1 - r) / (2 * r); }
 function reflectanceFromKs(ks) { return 1 + ks - Math.sqrt(ks * ks + 2 * ks); }
-PAINTS.forEach(function (p) {
+ALL_PAINTS.forEach(function (p) {
   p.ref = p.chip.map(function (v) { return Math.max(srgbToLinear(v), 0.01); });
   p.ks = p.ref.map(ksFromReflectance);
 });
 function paintById(id) {
-  for (var i = 0; i < PAINTS.length; i++) if (PAINTS[i].id === id) return PAINTS[i];
+  for (var i = 0; i < ALL_PAINTS.length; i++) if (ALL_PAINTS[i].id === id) return ALL_PAINTS[i];
   return null;
 }
 
@@ -63,14 +113,14 @@ function paintById(id) {
    1 色だけなら元のチップ色に戻る。 */
 function mixRGB(drops) {
   var total = 0, i;
-  for (i = 0; i < PAINTS.length; i++) total += drops[PAINTS[i].id] || 0;
+  for (i = 0; i < ALL_PAINTS.length; i++) total += drops[ALL_PAINTS[i].id] || 0;
   if (total <= 0) return null;
   var out = [];
   for (var ch = 0; ch < 3; ch++) {
     var ks = 0;
-    for (i = 0; i < PAINTS.length; i++) {
-      var d = drops[PAINTS[i].id] || 0;
-      if (d > 0) ks += d * PAINTS[i].ks[ch];
+    for (i = 0; i < ALL_PAINTS.length; i++) {
+      var d = drops[ALL_PAINTS[i].id] || 0;
+      if (d > 0) ks += d * ALL_PAINTS[i].ks[ch];
     }
     out.push(linearToSrgb(reflectanceFromKs(ks / total)));
   }
@@ -145,7 +195,7 @@ function meterColor(dE) { return dE <= 3 ? "var(--good)" : dE <= 8 ? "var(--acce
 
 function totalDrops(d) {
   var t = 0;
-  PAINTS.forEach(function (p) { t += d[p.id] || 0; });
+  ALL_PAINTS.forEach(function (p) { t += d[p.id] || 0; });
   return t;
 }
 function share(d, id) {
@@ -162,9 +212,9 @@ function targetFromRgb(rgb) {
   return { recipe: null, rgb: rgb.slice(), lab: rgbToLab(rgb[0], rgb[1], rgb[2]) };
 }
 
-/* 5 色で作れる、指定した色に一番近い配合を探す（色の見本の「再現の限界」と「配合の一例」用）。
+/* 今のパレットの塗料で作れる、指定した色に一番近い配合を探す（色の見本の「再現の限界」と「配合の一例」用）。
    近似探索なので最適とは限らない（そのため画面では「目安」として案内する）。
-   1. 原色の組み合わせ × 白の量 × 黒の有無から始めて、1 色ずつ ±1〜16 滴動かす山登り
+   1. 有彩色の組み合わせ（基本 5 色は三原色の全組み合わせ、実践 11 色は 2 色まで）× 白の量 × 黒の有無から始めて、1 色ずつ ±1〜16 滴動かす山登り
    2. 良かった候補を、2 色を同時に動かす手と、全体を拡大・縮小する手（割合を細かく合わせる）でさらに詰める
    色は配合の割合で決まるので、滴数の上限（各色の max）の範囲で十分細かく探せる。 */
 function bestRecipeFor(lab) {
@@ -225,11 +275,19 @@ function bestRecipeFor(lab) {
     return list;
   }
 
+  var chromatic = ids.filter(function (id) { return id !== "W" && id !== "K"; });
+  var maxColors = chromatic.length <= 3 ? 3 : 2;
   var results = [];
-  for (var mask = 0; mask < 8; mask++) {
+  for (var mask = 0; mask < (1 << chromatic.length); mask++) {
+    var bits = 0;
+    for (var b = mask; b; b >>= 1) bits += b & 1;
+    if (bits > maxColors) continue;
     [0, 12, 100, maxDropsOf("W")].forEach(function (w) {  // 淡い色は白を多くしないと届かないので、白の多い出発点も試す
-      [0, 1].forEach(function (k) {
-        var r = { C: mask & 1 ? 12 : 0, M: mask & 2 ? 12 : 0, Y: mask & 4 ? 12 : 0, W: w, K: k };
+      (maxColors === 3 ? [0, 1] : [0]).forEach(function (k) {  // 色数の多いパレットは出発点が多いので、黒は山登りで足す
+        var r = {};
+        ids.forEach(function (id) { r[id] = 0; });
+        chromatic.forEach(function (id, ci) { if (mask & (1 << ci)) r[id] = 12; });
+        r.W = w; r.K = k;
         if (!valid(r)) return;
         results.push(climb(r, cost(r), singleMoves));
       });
@@ -266,7 +324,7 @@ function rankWithLimit(dE, limitDE) {
   if (limitDE == null || limitDE <= 2 || dE > limitDE + LIMIT_MARGIN) return r;
   return {
     rank: r.rank, reached: true, title: "再現の限界に到達！",
-    comment: "この見本は 5 色の塗料では再現しきれない色です（作れる限界の目安は ΔE " + limitDE.toFixed(1) + "）。あなたの調色は、その限界まで近づいています。"
+    comment: "この見本は " + PAINTS.length + " 色の塗料では再現しきれない色です（作れる限界の目安は ΔE " + limitDE.toFixed(1) + "）。あなたの調色は、その限界まで近づいています。"
   };
 }
 
@@ -285,6 +343,7 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb, targetLa
   var rows = "";
   PAINTS.forEach(function (p) {
     var mineDrops = mine[p.id] || 0, targetDrops = target[p.id] || 0;
+    if (PAINTS.length > 5 && !mineDrops && !targetDrops) return;  // 色数の多いパレットでは、どちらも使っていない色は省く
     var mineShare = share(mine, p.id), targetShare = share(target, p.id);
     rows += '<div class="recipe-row"><span class="r-name"><span class="dot" style="background:' + p.css + '"></span>' + p.name + '</span>' +
       '<span class="rbar"><div style="width:' + (mineShare / maxShare * 100) + '%;background:' + p.css + '"></div><span>' + Math.round(mineShare * 100) + '%・' + mineDrops + '滴</span></span>' +
@@ -296,9 +355,11 @@ function recipeCompareHtml(mineLabel, mine, mineRgb, target, targetRgb, targetLa
 /* ================= 結果のシェア =================
    URL のハッシュに「難易度・見本（配合または色）・シェアした人の配合」を難読化して入れる。
    例: result.html#r=XXXXXXXXXXXXXXXXXX （ゲーム画面への挑戦リンクも index.html#r=… で同じ形式）
-   中身（13 バイト）: [版, 種類, 見本×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
+   中身（基本 5 色は 13 バイト）: [版, 種類, 見本×5, シェアした人の滴数×5（なしは全部 0）, チェックサム]
      種類 0〜2 = 難易度（見本は滴数×5）、種類 3 = 色の見本（見本は R, G, B, 0, 0）。
-     げきむず（塗料を戻せないモード）の結果は種類に GEKIMUZU_FLAG（0x10）を足す
+     げきむず（塗料を戻せないモード）の結果は種類に GEKIMUZU_FLAG（0x10）を足す。
+     実践 11 色の結果は種類に PRO_FLAG（0x20）を足し、見本・配合が 11 色分になる（25 バイト）。
+     キーは長さが足りない分を繰り返して使う
    これを固定キーとの XOR（直前の出力も混ぜる）で見えにくくし、URL 用の Base64 にする。
    答えが URL から一目で読めないようにするための難読化で、暗号ではない（ソースを読めば復元できる）。
    ΔE とランクは配合から計算し直すので URL には入れない。 */
@@ -308,6 +369,7 @@ var DIFFICULTY_LABELS = { easy: "かんたん", normal: "ふつう", hard: "む�
 var SHARE_VERSION = 2;  // 1: 旧計算（v1/ に凍結）、2: Kubelka-Munk
 var COLOR_TARGET_KIND = 3;
 var GEKIMUZU_FLAG = 0x10;
+var PRO_FLAG = 0x20;
 var SHARE_KEY = [0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a, 0x7c, 0x15, 0xf3, 0x9c, 0xc0, 0x60, 0x5c];
 function siteBaseUrl() {
   // ローカル（file://）で開いているときも公開 URL で共有する
@@ -318,38 +380,40 @@ function shareChecksum(bytes) {
   for (var i = 0; i < bytes.length; i++) sum = (sum + bytes[i] * (i + 7)) % 256;
   return sum;
 }
-/* target は配合（{C, M, Y, W, K}）か、色の見本（{ rgb: [r, g, b] }。このとき difficulty は無視）。
-   gekimuzu は塗料を戻せないモードで遊んだ結果かどうか */
-function buildShareHash(difficulty, target, mine, gekimuzu) {
+/* target は配合（{C, M, Y, W, K, …}）か、色の見本（{ rgb: [r, g, b] }。このとき difficulty は無視）。
+   gekimuzu は塗料を戻せないモードで遊んだ結果かどうか、palette は "basic"（省略時）か "pro" */
+function buildShareHash(difficulty, target, mine, gekimuzu, palette) {
+  var paints = PALETTES[palette] || PALETTES.basic;
   var bytes = [SHARE_VERSION];
-  var flag = gekimuzu ? GEKIMUZU_FLAG : 0;
+  var flag = (gekimuzu ? GEKIMUZU_FLAG : 0) | (palette === "pro" ? PRO_FLAG : 0);
   if (target.rgb) {
-    bytes.push(COLOR_TARGET_KIND | flag, target.rgb[0], target.rgb[1], target.rgb[2], 0, 0);
+    bytes.push(COLOR_TARGET_KIND | flag, target.rgb[0], target.rgb[1], target.rgb[2]);
+    for (var z = 3; z < paints.length; z++) bytes.push(0);
   } else {
     bytes.push(DIFFICULTIES.indexOf(difficulty) | flag);
-    PAINTS.forEach(function (p) { bytes.push(target[p.id] || 0); });
+    paints.forEach(function (p) { bytes.push(target[p.id] || 0); });
   }
-  PAINTS.forEach(function (p) { bytes.push(mine ? mine[p.id] || 0 : 0); });
+  paints.forEach(function (p) { bytes.push(mine ? mine[p.id] || 0 : 0); });
   bytes.push(shareChecksum(bytes));
   var out = "", prev = 0;
   for (var i = 0; i < bytes.length; i++) {
-    prev = bytes[i] ^ SHARE_KEY[i] ^ prev;
+    prev = bytes[i] ^ SHARE_KEY[i % SHARE_KEY.length] ^ prev;
     out += String.fromCharCode(prev);
   }
   return "#r=" + btoa(out).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 /* 配合を読み取る。範囲外なら null、全部 0 なら空（{}）として区別する */
-function dropsFrom(bytes, offset) {
+function dropsFrom(bytes, offset, paints) {
   var recipe = {};
-  for (var i = 0; i < PAINTS.length; i++) {
-    if (bytes[offset + i] > PAINTS[i].max) return null;
-    recipe[PAINTS[i].id] = bytes[offset + i];
+  for (var i = 0; i < paints.length; i++) {
+    if (bytes[offset + i] > paints[i].max) return null;
+    recipe[paints[i].id] = bytes[offset + i];
   }
   return recipe;
 }
 /* #r= を復号してバイト列にする。形式違い・改変（チェックサム不一致）は null */
 function decodeShareBytes(hash) {
-  var m = /^#r=([A-Za-z0-9_-]{18})$/.exec(hash || "");
+  var m = /^#r=([A-Za-z0-9_-]{18}|[A-Za-z0-9_-]{34})$/.exec(hash || "");  // 基本 5 色は 13 バイト、実践 11 色は 25 バイト
   if (!m) return null;
   var raw;
   try {
@@ -357,11 +421,11 @@ function decodeShareBytes(hash) {
   } catch (e) {
     return null;
   }
-  if (raw.length !== SHARE_KEY.length) return null;
+  if (raw.length !== 13 && raw.length !== 25) return null;
   var bytes = [], prev = 0;
   for (var i = 0; i < raw.length; i++) {
     var c = raw.charCodeAt(i);
-    bytes.push(c ^ SHARE_KEY[i] ^ prev);
+    bytes.push(c ^ SHARE_KEY[i % SHARE_KEY.length] ^ prev);
     prev = c;
   }
   if (shareChecksum(bytes.slice(0, -1)) !== bytes[bytes.length - 1]) return null;
@@ -375,26 +439,28 @@ function redirectLegacyShare(page) {
   return true;
 }
 /* 不正な値（形式違い・改変・範囲外・別の版）は null。シェアした人の配合は省略可（mine: null）。
-   配合の見本: { difficulty, target: 配合, rgb: null, mine, gekimuzu }
-   色の見本:   { difficulty: null, target: null, rgb: [r, g, b], mine, gekimuzu } */
+   配合の見本: { difficulty, target: 配合, rgb: null, mine, gekimuzu, palette }
+   色の見本:   { difficulty: null, target: null, rgb: [r, g, b], mine, gekimuzu, palette } */
 function parseShareHash(hash) {
   var bytes = decodeShareBytes(hash);
   if (!bytes || bytes[0] !== SHARE_VERSION) return null;
-  var n = PAINTS.length;
-  var mine = dropsFrom(bytes, 2 + n);
+  var gekimuzu = (bytes[1] & GEKIMUZU_FLAG) !== 0;
+  var palette = bytes[1] & PRO_FLAG ? "pro" : "basic";
+  var kind = bytes[1] & ~(GEKIMUZU_FLAG | PRO_FLAG);
+  var paints = PALETTES[palette], n = paints.length;
+  if (bytes.length !== 3 + 2 * n) return null;  // パレットと長さが合わない
+  var mine = dropsFrom(bytes, 2 + n, paints);
   if (!mine) return null;
   mine = totalDrops(mine) > 0 ? mine : null;
-  var gekimuzu = (bytes[1] & GEKIMUZU_FLAG) !== 0;
-  var kind = bytes[1] & ~GEKIMUZU_FLAG;
   if (kind === COLOR_TARGET_KIND) {
-    if (bytes[5] !== 0 || bytes[6] !== 0) return null;
-    return { difficulty: null, target: null, rgb: [bytes[2], bytes[3], bytes[4]], mine: mine, gekimuzu: gekimuzu };
+    for (var z = 5; z < 2 + n; z++) if (bytes[z] !== 0) return null;
+    return { difficulty: null, target: null, rgb: [bytes[2], bytes[3], bytes[4]], mine: mine, gekimuzu: gekimuzu, palette: palette };
   }
   var difficulty = DIFFICULTIES[kind];
   if (!difficulty) return null;
-  var target = dropsFrom(bytes, 2);
+  var target = dropsFrom(bytes, 2, paints);
   if (!target || totalDrops(target) === 0) return null;
-  return { difficulty: difficulty, target: target, rgb: null, mine: mine, gekimuzu: gekimuzu };
+  return { difficulty: difficulty, target: target, rgb: null, mine: mine, gekimuzu: gekimuzu, palette: palette };
 }
 /* parseShareHash の結果から見本を作る */
 function targetOfShared(shared) {
