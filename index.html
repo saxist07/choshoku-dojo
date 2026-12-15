@@ -810,6 +810,7 @@
         g.arcTo(x, y, x + w, y, r);
         g.closePath();
       }
+      var IMAGE_TAGLINE = "見本の色に塗料を混ぜて近づける、模型塗装の調色練習ゲーム";  // OGP 画像の説明文に合わせた一文
       /* 画像は公開される前提なので、画面のテーマ（ライト／ダーク）によらず固定の配色で描く（OGP 画像と同じ色） */
       function drawResultImage(canvas, info) {
         var W = 1200, H = 675, F = '"Noto Sans JP", sans-serif';
@@ -818,37 +819,39 @@
         g.fillStyle = "#eceeec"; g.fillRect(0, 0, W, H);
         g.fillStyle = "#ffffff"; roundRect(g, 40, 40, W - 80, H - 80, 28); g.fill();
         g.textBaseline = "alphabetic";
-        // タイトルと、モード・難易度の札
+        // タイトル・説明文と、モード・難易度の札
         g.fillStyle = "#1f2328"; g.font = "900 54px " + F;
-        g.fillText("模型調色道場", 88, 128);
+        g.fillText("模型調色道場", 88, 120);
+        g.fillStyle = "#5b6470"; g.font = "700 26px " + F;
+        g.fillText(IMAGE_TAGLINE, 90, 166);
         var x = 88;
-        g.font = "700 26px " + F;
+        g.font = "700 24px " + F;
         info.tags.forEach(function (tag) {
-          var w = g.measureText(tag).width + 36;
+          var w = g.measureText(tag).width + 34;
           var geki = tag === "げきむず";
-          g.fillStyle = geki ? "#7c2d16" : "#f1f3f2"; roundRect(g, x, 160, w, 46, 23); g.fill();
-          g.fillStyle = geki ? "#fbe7e2" : "#3d4651"; g.fillText(tag, x + 18, 192);
+          g.fillStyle = geki ? "#7c2d16" : "#f1f3f2"; roundRect(g, x, 190, w, 44, 22); g.fill();
+          g.fillStyle = geki ? "#fbe7e2" : "#3d4651"; g.fillText(tag, x + 17, 221);
           x += w + 12;
         });
         // ランク
         g.strokeStyle = "#0b7285"; g.lineWidth = 9;
-        g.beginPath(); g.arc(178, 352, 86, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(178, 400, 86, 0, Math.PI * 2); g.stroke();
         g.fillStyle = "#0b7285"; g.font = "900 104px " + F; g.textAlign = "center";
-        g.fillText(info.rank, 178, 389);
+        g.fillText(info.rank, 178, 437);
         g.textAlign = "left";
         g.fillStyle = "#1f2328"; g.font = "900 42px " + F;
-        g.fillText(info.title, 296, 336, 370);
+        g.fillText(info.title, 296, 386, 370);
         g.fillStyle = "#5b6470"; g.font = "700 28px " + F;
-        g.fillText(info.sub, 296, 388, 370);
+        g.fillText(info.sub, 296, 436, 370);
         // 見本とあなたの調色
         [[info.targetRgb, "見本", 680], [info.mineRgb, "あなたの調色", 902]].forEach(function (sw) {
-          g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[2], 226, 210, 230, 24); g.fill();
+          g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[2], 270, 210, 260, 24); g.fill();
           g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2; g.stroke();
-          g.fillStyle = "#1f2328"; g.font = "900 26px " + F; g.fillText(sw[1], sw[2], 500);
+          g.fillStyle = "#1f2328"; g.font = "900 26px " + F; g.fillText(sw[1], sw[2], 570);
         });
         // ハッシュタグ（サイトの URL は移転に備えて画像には入れない。リンクは投稿文に付く）
         g.fillStyle = "#5b6470"; g.font = "700 24px " + F;
-        g.fillText("#模型調色道場", 88, 588);
+        g.fillText("#模型調色道場", 88, 570);
       }
       /* 台帳用の「配合つき」画像に描く内容。結果画像の内容に、日付・カラーコード・自分と見本（色の見本なら配合の一例）の配合を足す */
       function recordImageInfo(rank, dE, mineRgb) {
@@ -875,8 +878,8 @@
         return v > 0 && v < 0.005 ? "1%未満" : Math.round(v * 100) + "%";
       }
       function drawRecordImage(canvas, info) {
-        var W = 1200, F = '"Noto Sans JP", sans-serif', ROW = 62, TOP = 470;
-        var H = TOP + info.rows.length * ROW + 70;
+        var W = 1200, F = '"Noto Sans JP", sans-serif', ROW = 62, TOP = 470, SHIFT = 36;  // SHIFT: 説明文の分だけ下にずらす
+        var H = SHIFT + TOP + info.rows.length * ROW + 70;
         canvas.width = W; canvas.height = H;
         var g = canvas.getContext("2d");
         g.fillStyle = "#eceeec"; g.fillRect(0, 0, W, H);
@@ -884,6 +887,8 @@
         // タイトル・日付・札
         g.fillStyle = "#1f2328"; g.font = "900 44px " + F; g.fillText("模型調色道場", 88, 116);
         g.fillStyle = "#5b6470"; g.font = "700 26px " + F; g.textAlign = "right"; g.fillText(info.date, W - 88, 112); g.textAlign = "left";
+        g.font = "700 22px " + F; g.fillText(IMAGE_TAGLINE, 90, 152);
+        g.translate(0, SHIFT);
         var x = 88;
         g.font = "700 22px " + F;
         info.tags.forEach(function (tag) {
