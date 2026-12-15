@@ -798,7 +798,8 @@
         return {
           rank: rank.rank, title: rank.title,
           sub: "色差 ΔE " + dE.toFixed(1) + " ／ 一致度 " + scoreFromDE(dE) + "%",
-          tags: tags, targetRgb: t.rgb, mineRgb: mineRgb
+          tags: tags, targetRgb: t.rgb, mineRgb: mineRgb,
+          paints: PAINTS.map(function (p) { return p.css; })  // 使える塗料の色（OGP 画像と同じく丸で並べる）
         };
       }
       function roundRect(g, x, y, w, h, r) {
@@ -812,6 +813,13 @@
       }
       var IMAGE_TAGLINE = "見本の色に塗料を混ぜて近づける、模型塗装の調色練習ゲーム";  // OGP 画像の説明文に合わせた一文
       /* 画像は公開される前提なので、画面のテーマ（ライト／ダーク）によらず固定の配色で描く（OGP 画像と同じ色） */
+      /* 塗料の色の丸を横に並べる（x, y は 1 つ目の丸の中心） */
+      function drawPaintDots(g, colors, x, y, r, gap) {
+        colors.forEach(function (c, i) {
+          g.fillStyle = c; g.beginPath(); g.arc(x + i * (r * 2 + gap), y, r, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 1.5; g.stroke();
+        });
+      }
       function drawResultImage(canvas, info) {
         var W = 1200, H = 675, F = '"Noto Sans JP", sans-serif';
         canvas.width = W; canvas.height = H;
@@ -835,23 +843,25 @@
         });
         // ランク
         g.strokeStyle = "#0b7285"; g.lineWidth = 9;
-        g.beginPath(); g.arc(178, 400, 86, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(178, 380, 86, 0, Math.PI * 2); g.stroke();
         g.fillStyle = "#0b7285"; g.font = "900 104px " + F; g.textAlign = "center";
-        g.fillText(info.rank, 178, 437);
+        g.fillText(info.rank, 178, 417);
         g.textAlign = "left";
         g.fillStyle = "#1f2328"; g.font = "900 42px " + F;
-        g.fillText(info.title, 296, 386, 370);
+        g.fillText(info.title, 296, 366, 370);
         g.fillStyle = "#5b6470"; g.font = "700 28px " + F;
-        g.fillText(info.sub, 296, 436, 370);
+        g.fillText(info.sub, 296, 416, 370);
         // 見本とあなたの調色
         [[info.targetRgb, "見本", 680], [info.mineRgb, "あなたの調色", 902]].forEach(function (sw) {
           g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[2], 270, 210, 260, 24); g.fill();
           g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2; g.stroke();
           g.fillStyle = "#1f2328"; g.font = "900 26px " + F; g.fillText(sw[1], sw[2], 570);
         });
+        // 塗料の色の丸（11 色でも左側に収まる大きさ）
+        drawPaintDots(g, info.paints, 108, 522, info.paints.length > 5 ? 17 : 20, info.paints.length > 5 ? 8 : 12);
         // ハッシュタグ（サイトの URL は移転に備えて画像には入れない。リンクは投稿文に付く）
         g.fillStyle = "#5b6470"; g.font = "700 24px " + F;
-        g.fillText("#模型調色道場", 88, 570);
+        g.fillText("#模型調色道場", 88, 578);
       }
       /* 台帳用の「配合つき」画像に描く内容。結果画像の内容に、日付・カラーコード・自分と見本（色の見本なら配合の一例）の配合を足す */
       function recordImageInfo(rank, dE, mineRgb) {
@@ -904,6 +914,7 @@
         g.fillStyle = "#0b7285"; g.font = "900 70px " + F; g.textAlign = "center"; g.fillText(info.rank, 148, 315); g.textAlign = "left";
         g.fillStyle = "#1f2328"; g.font = "900 34px " + F; g.fillText(info.title, 232, 280, 420);
         g.fillStyle = "#5b6470"; g.font = "700 24px " + F; g.fillText(info.sub, 232, 322, 420);
+        drawPaintDots(g, info.paints, 104, 392, info.paints.length > 5 ? 15 : 17, info.paints.length > 5 ? 8 : 10);
         // 見本とあなたの調色（カラーコードつき）
         [[info.targetRgb, "見本", info.targetHex, 700], [info.mineRgb, "あなたの調色", info.mineHex, 912]].forEach(function (sw) {
           g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[3], 214, 188, 150, 20); g.fill();
