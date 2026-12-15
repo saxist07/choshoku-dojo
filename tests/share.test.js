@@ -59,7 +59,7 @@ function load(pageScript, hash, exportNames, common = V2.common, search = "") {
     document, window, location, history, () => ({ rowGap: "14px", top: "8px" }));
   return { api, els, seg, paletteBtns, replaced, navigated };
 }
-const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide, canChange, resultImageInfo";
+const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide, canChange, resultImageInfo, recordImageInfo, sharePercentText";
 
 const { api } = load(indexScript, "", IDX);
 const T = { C: 10, M: 0, Y: 5, W: 3, K: 1 }, M = { C: 12, M: 0, Y: 6, W: 3, K: 0 };
@@ -480,6 +480,28 @@ Object.assign(tests, {
     const html = r.els.resultPanel.innerHTML;
     assert.match(html, /<a class="btn share-btn" id="shareBtn" href="https:\/\/x\.com\/intent\/tweet\?/);
     assert.match(html, /<a class="btn" id="saveImageBtn" download="choshoku-dojo-result\.png" hidden>/);
+    assert.match(html, /<a class="btn" id="saveRecordBtn" download="choshoku-dojo-record\.png" hidden>配合つきで保存<\/a>/);
+  },
+  "配合つき画像: 自分の配合と見本の配合（色の見本なら配合の一例）を、使った色だけ滴数と割合で載せる"() {
+    let r = load(indexScript, "", IDX);
+    const T2 = { C: 6, M: 2, Y: 11, W: 5, K: 1 };
+    r.api.state.target = r.api.targetFromRecipe(T2);
+    r.api.state.drops = { C: 7, M: 0, Y: 12, W: 4, K: 1 };
+    let info = r.api.recordImageInfo(r.api.rankFor(1), 1, [1, 2, 3]);
+    assert.strictEqual(info.refLabel, "見本の配合");
+    assert.deepStrictEqual(info.rows.map((x) => [x.name, x.mine, x.ref]), [["シアン", 7, 6], ["マゼンタ", 0, 2], ["イエロー", 12, 11], ["ホワイト", 4, 5], ["ブラック", 1, 1]]);
+    assert.match(info.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.strictEqual(info.mineHex, "#010203");
+    assert.strictEqual(info.fileName, "choshoku-dojo-" + info.date + "-" + info.targetHex.slice(1) + ".png");
+    r = load(indexScript, api.buildShareHash(null, { rgb: [233, 190, 160] }), IDX);
+    r.api.state.drops = { W: 60, Y: 1 };
+    info = r.api.recordImageInfo(r.api.rankFor(5), 5, [0, 0, 0]);
+    assert.match(info.refLabel, /^配合の一例（ΔE [\d.]+）$/);
+    assert.strictEqual(info.targetHex, "#E9BEA0");
+    assert.ok(info.rows.length >= 2 && info.rows.every((x) => x.mine > 0 || x.ref > 0), "使っていない色は載せない");
+    assert.strictEqual(r.api.sharePercentText(0.003), "1%未満");
+    assert.strictEqual(r.api.sharePercentText(0), "0%");
+    assert.strictEqual(r.api.sharePercentText(0.456), "46%");
   },
   "パレットを切り替えても見本の色は変わらない（作れる配合ならそのまま、作れなければ色の見本に）"() {
     const r = load(indexScript, "", IDX + ", PALETTE");

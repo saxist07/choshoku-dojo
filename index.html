@@ -753,10 +753,11 @@
           '<div class="share-row">' +
             '<a class="btn share-btn" id="shareBtn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
             '<a class="btn" id="saveImageBtn" download="choshoku-dojo-result.png" hidden>結果画像を保存</a>' +
+            '<a class="btn" id="saveRecordBtn" download="choshoku-dojo-record.png" hidden>配合つきで保存</a>' +
           '</div>' +
           recipeHtml;
         bindShareButton(r, dE);
-        prepareShareImage(resultImageInfo(r, dE, rgb));
+        prepareShareImage(resultImageInfo(r, dE, rgb), recordImageInfo(r, dE, rgb));
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
 
@@ -783,7 +784,7 @@
          判定結果を 1200×675 の PNG に描き（サイトの URL は入れない）、スマホでは共有シートで投稿に添付する（X で 1 枚の画像がきれいに出る比率）。
          共有シートを使えない環境（主にパソコン）では、これまでどおり X の投稿画面を開き、画像は「結果画像を保存」で渡す。
          画像はこの端末のブラウザ内で作るだけで、送信・保存はしない。配合はネタバレになるので描かない。 */
-      var shareImage = { id: 0, file: null, url: null };
+      var shareImage = { id: 0, file: null, url: null, recordUrl: null };
       /* 画像に描く内容（テスト用に描画と分けている） */
       function resultImageInfo(rank, dE, mineRgb) {
         var t = state.target;
@@ -847,11 +848,96 @@
         g.fillStyle = "#5b6470"; g.font = "700 24px " + F;
         g.fillText("#模型調色道場", 88, 588);
       }
-      /* 結果画像を作って、共有ボタン・保存ボタンで使えるようにする（判定のたびに作り直す。古い作成は捨てる） */
-      function prepareShareImage(info) {
+      /* 台帳用の「配合つき」画像に描く内容。結果画像の内容に、日付・カラーコード・自分と見本（色の見本なら配合の一例）の配合を足す */
+      function recordImageInfo(rank, dE, mineRgb) {
+        var t = state.target;
+        var info = resultImageInfo(rank, dE, mineRgb);
+        var ref = t.recipe || targetBest(t).recipe;
+        var d = new Date();
+        info.date = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+        info.targetHex = toHex(t.rgb);
+        info.mineHex = toHex(mineRgb);
+        info.refLabel = t.recipe ? "見本の配合" : "配合の一例（ΔE " + targetBest(t).dE.toFixed(1) + "）";
+        info.rows = PAINTS.filter(function (p) { return (state.drops[p.id] || 0) > 0 || (ref[p.id] || 0) > 0; }).map(function (p) {
+          return {
+            name: p.name, css: p.css,
+            mine: state.drops[p.id] || 0, mineShare: share(state.drops, p.id),
+            ref: ref[p.id] || 0, refShare: share(ref, p.id)
+          };
+        });
+        info.fileName = "choshoku-dojo-" + info.date + "-" + info.targetHex.slice(1) + ".png";
+        return info;
+      }
+      /* 割合の表示。入っているのに四捨五入で 0% になるときは「1%未満」 */
+      function sharePercentText(v) {
+        return v > 0 && v < 0.005 ? "1%未満" : Math.round(v * 100) + "%";
+      }
+      function drawRecordImage(canvas, info) {
+        var W = 1200, F = '"Noto Sans JP", sans-serif', ROW = 62, TOP = 470;
+        var H = TOP + info.rows.length * ROW + 70;
+        canvas.width = W; canvas.height = H;
+        var g = canvas.getContext("2d");
+        g.fillStyle = "#eceeec"; g.fillRect(0, 0, W, H);
+        g.fillStyle = "#ffffff"; roundRect(g, 40, 40, W - 80, H - 80, 28); g.fill();
+        // タイトル・日付・札
+        g.fillStyle = "#1f2328"; g.font = "900 44px " + F; g.fillText("模型調色道場", 88, 116);
+        g.fillStyle = "#5b6470"; g.font = "700 26px " + F; g.textAlign = "right"; g.fillText(info.date, W - 88, 112); g.textAlign = "left";
+        var x = 88;
+        g.font = "700 22px " + F;
+        info.tags.forEach(function (tag) {
+          var w = g.measureText(tag).width + 30;
+          var geki = tag === "げきむず";
+          g.fillStyle = geki ? "#7c2d16" : "#f1f3f2"; roundRect(g, x, 140, w, 40, 20); g.fill();
+          g.fillStyle = geki ? "#fbe7e2" : "#3d4651"; g.fillText(tag, x + 15, 168);
+          x += w + 10;
+        });
+        // ランク
+        g.strokeStyle = "#0b7285"; g.lineWidth = 7;
+        g.beginPath(); g.arc(148, 290, 58, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = "#0b7285"; g.font = "900 70px " + F; g.textAlign = "center"; g.fillText(info.rank, 148, 315); g.textAlign = "left";
+        g.fillStyle = "#1f2328"; g.font = "900 34px " + F; g.fillText(info.title, 232, 280, 420);
+        g.fillStyle = "#5b6470"; g.font = "700 24px " + F; g.fillText(info.sub, 232, 322, 420);
+        // 見本とあなたの調色（カラーコードつき）
+        [[info.targetRgb, "見本", info.targetHex, 700], [info.mineRgb, "あなたの調色", info.mineHex, 912]].forEach(function (sw) {
+          g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[3], 214, 188, 150, 20); g.fill();
+          g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2; g.stroke();
+          g.fillStyle = "#1f2328"; g.font = "900 22px " + F; g.fillText(sw[1], sw[3], 396);
+          g.fillStyle = "#5b6470"; g.font = "700 20px " + F; g.fillText(sw[2], sw[3], 422);
+        });
+        // 配合の表（滴数と割合。棒の長さは割合）
+        var colMine = 330, colRef = 760, barW = 220;  // 棒の右に「滴数・割合」を置く
+        g.fillStyle = "#5b6470"; g.font = "700 22px " + F;
+        g.fillText("あなたの配合", colMine, TOP - 14); g.fillText(info.refLabel, colRef, TOP - 14, 360);
+        var maxShare = Math.max.apply(null, info.rows.map(function (r) { return Math.max(r.mineShare, r.refShare); }).concat([0.01]));
+        info.rows.forEach(function (r, i) {
+          var y = TOP + i * ROW;
+          g.fillStyle = r.css; g.beginPath(); g.arc(102, y + 26, 12, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "rgba(0,0,0,.2)"; g.lineWidth = 1.5; g.stroke();
+          g.fillStyle = "#1f2328"; g.font = "900 24px " + F; g.fillText(r.name, 126, y + 35, 190);
+          [[colMine, r.mine, r.mineShare], [colRef, r.ref, r.refShare]].forEach(function (c) {
+            g.fillStyle = "#f1f3f2"; roundRect(g, c[0], y + 8, barW, 36, 8); g.fill();
+            if (c[2] > 0) {
+              g.fillStyle = r.css; roundRect(g, c[0], y + 8, Math.max(10, barW * c[2] / maxShare), 36, 8); g.fill();
+              g.strokeStyle = "rgba(0,0,0,.15)"; g.lineWidth = 1.5; g.stroke();  // 白など背景に近い色でも棒が見えるように
+            }
+            g.fillStyle = "#1f2328"; g.font = "700 22px " + F;
+            g.fillText(c[1] + "滴・" + sharePercentText(c[2]), c[0] + barW + 14, y + 34);
+          });
+        });
+      }
+      /* 画像を描いて PNG にする。done(blob) */
+      function renderPng(draw, info, done) {
+        var canvas = document.createElement("canvas");
+        draw(canvas, info);
+        canvas.toBlob(done, "image/png");
+      }
+      /* 結果画像（シェア用）と配合つき画像（台帳用）を作って、共有ボタン・保存ボタンで使えるようにする
+         （判定のたびに作り直す。古い作成は捨てる） */
+      function prepareShareImage(info, record) {
         var id = ++shareImage.id;
         shareImage.file = null;
         if (shareImage.url) { URL.revokeObjectURL(shareImage.url); shareImage.url = null; }
+        if (shareImage.recordUrl) { URL.revokeObjectURL(shareImage.recordUrl); shareImage.recordUrl = null; }
         if (typeof document.createElement !== "function") return;
         var canvas = document.createElement("canvas");
         if (!canvas.getContext || !canvas.toBlob) return;
@@ -869,6 +955,12 @@
             var save = document.getElementById("saveImageBtn");
             if (save) { save.href = shareImage.url; save.hidden = false; }
           }, "image/png");
+          renderPng(drawRecordImage, record, function (blob) {
+            if (!blob || id !== shareImage.id) return;
+            shareImage.recordUrl = URL.createObjectURL(blob);
+            var save = document.getElementById("saveRecordBtn");
+            if (save) { save.href = shareImage.recordUrl; save.download = record.fileName; save.hidden = false; }
+          });
         });
       }
       /* スマホで画像つきの共有ができるときだけ共有シートを使う（パソコンの共有シートには X がないことが多い） */
