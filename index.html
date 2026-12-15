@@ -794,7 +794,7 @@
         if (state.gekimuzu) tags.push("げきむず");
         else if (t.recipe) tags.push("難易度 " + DIFFICULTY_LABELS[state.difficulty]);
         if (!t.recipe) tags.push("色の見本");
-        if (PALETTE === "pro") tags.push("実践 11 色");
+        tags.push(PALETTE_LABELS[PALETTE]);  // 基本 5 色／実践 11 色のどちらで作ったか
         return {
           rank: rank.rank, title: rank.title,
           sub: "色差 ΔE " + dE.toFixed(1) + " ／ 一致度 " + scoreFromDE(dE) + "%",

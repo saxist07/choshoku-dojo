@@ -462,7 +462,7 @@ Object.assign(tests, {
     let r = load(indexScript, "", IDX);
     r.api.state.difficulty = "hard";
     let info = r.api.resultImageInfo(r.api.rankFor(3.2), 3.2, [1, 2, 3]);
-    assert.deepStrictEqual(info.tags, ["難易度 むずかしい"]);
+    assert.deepStrictEqual(info.tags, ["難易度 むずかしい", "基本 5 色"]);
     assert.strictEqual(info.rank, "A");
     assert.strictEqual(info.sub, "色差 ΔE 3.2 ／ 一致度 92%");
     assert.deepStrictEqual(info.mineRgb, [1, 2, 3]);
@@ -471,7 +471,7 @@ Object.assign(tests, {
     r = load(indexScript, "", IDX, V2.common, "?mode=gekimuzu&palette=pro");
     assert.deepStrictEqual(r.api.resultImageInfo(r.api.rankFor(1), 1, [0, 0, 0]).tags, ["げきむず", "実践 11 色"]);
     r = load(indexScript, api.buildShareHash(null, { rgb: [233, 190, 160] }), IDX);
-    assert.deepStrictEqual(r.api.resultImageInfo(r.api.rankFor(1), 1, [0, 0, 0]).tags, ["色の見本"]);
+    assert.deepStrictEqual(r.api.resultImageInfo(r.api.rankFor(1), 1, [0, 0, 0]).tags, ["色の見本", "基本 5 色"]);
   },
   "結果画像: 判定画面に「X で結果をシェア」（投稿画面へのリンクのまま）と、画像ができてから出す保存ボタンがある"() {
     const r = load(indexScript, "", IDX);
