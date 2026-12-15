@@ -396,5 +396,4 @@ body.gekimuzu .paint-slider-row input[type="range"] { cursor: default; opacity: 
 
 /* パレットの切り替え（基本 5 色／実践 11 色）。塗料パレットの見出しの下に横いっぱい */
 .palette-seg { display: flex; margin: 0 0 12px; border-radius: 12px; }
-.palette-seg button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 8px; line-height: 1.3; }
-.palette-seg button small { font-size: .7rem; font-weight: 500; opacity: .85; }
+.palette-seg button { flex: 1 1 0; }
