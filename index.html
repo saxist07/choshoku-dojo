@@ -841,27 +841,27 @@
           g.fillStyle = geki ? "#fbe7e2" : "#3d4651"; g.fillText(tag, x + 17, 221);
           x += w + 12;
         });
+        // 札の右に、使える塗料の色の丸（OGP 画像と同じく。小さめに並べる）
+        drawPaintDots(g, info.paints, x + 14, 212, 11, 6);
         // ランク
         g.strokeStyle = "#0b7285"; g.lineWidth = 9;
-        g.beginPath(); g.arc(178, 380, 86, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(178, 400, 86, 0, Math.PI * 2); g.stroke();
         g.fillStyle = "#0b7285"; g.font = "900 104px " + F; g.textAlign = "center";
-        g.fillText(info.rank, 178, 417);
+        g.fillText(info.rank, 178, 437);
         g.textAlign = "left";
         g.fillStyle = "#1f2328"; g.font = "900 42px " + F;
-        g.fillText(info.title, 296, 366, 370);
+        g.fillText(info.title, 296, 386, 370);
         g.fillStyle = "#5b6470"; g.font = "700 28px " + F;
-        g.fillText(info.sub, 296, 416, 370);
+        g.fillText(info.sub, 296, 436, 370);
         // 見本とあなたの調色
         [[info.targetRgb, "見本", 680], [info.mineRgb, "あなたの調色", 902]].forEach(function (sw) {
           g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[2], 270, 210, 260, 24); g.fill();
           g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2; g.stroke();
           g.fillStyle = "#1f2328"; g.font = "900 26px " + F; g.fillText(sw[1], sw[2], 570);
         });
-        // 塗料の色の丸（11 色でも左側に収まる大きさ）
-        drawPaintDots(g, info.paints, 108, 522, info.paints.length > 5 ? 17 : 20, info.paints.length > 5 ? 8 : 12);
         // ハッシュタグ（サイトの URL は移転に備えて画像には入れない。リンクは投稿文に付く）
         g.fillStyle = "#5b6470"; g.font = "700 24px " + F;
-        g.fillText("#模型調色道場", 88, 578);
+        g.fillText("#模型調色道場", 88, 570);
       }
       /* 台帳用の「配合つき」画像に描く内容。結果画像の内容に、日付・カラーコード・自分と見本（色の見本なら配合の一例）の配合を足す */
       function recordImageInfo(rank, dE, mineRgb) {
@@ -908,13 +908,13 @@
           g.fillStyle = geki ? "#fbe7e2" : "#3d4651"; g.fillText(tag, x + 15, 168);
           x += w + 10;
         });
+        drawPaintDots(g, info.paints, x + 12, 160, 10, 5);  // 札の右に、使える塗料の色の丸
         // ランク
         g.strokeStyle = "#0b7285"; g.lineWidth = 7;
         g.beginPath(); g.arc(148, 290, 58, 0, Math.PI * 2); g.stroke();
         g.fillStyle = "#0b7285"; g.font = "900 70px " + F; g.textAlign = "center"; g.fillText(info.rank, 148, 315); g.textAlign = "left";
         g.fillStyle = "#1f2328"; g.font = "900 34px " + F; g.fillText(info.title, 232, 280, 420);
         g.fillStyle = "#5b6470"; g.font = "700 24px " + F; g.fillText(info.sub, 232, 322, 420);
-        drawPaintDots(g, info.paints, 104, 392, info.paints.length > 5 ? 15 : 17, info.paints.length > 5 ? 8 : 10);
         // 見本とあなたの調色（カラーコードつき）
         [[info.targetRgb, "見本", info.targetHex, 700], [info.mineRgb, "あなたの調色", info.mineHex, 912]].forEach(function (sw) {
           g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[3], 214, 188, 150, 20); g.fill();
