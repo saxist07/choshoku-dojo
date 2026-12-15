@@ -26,7 +26,7 @@ function el() {
   const t = {
     style: {}, hidden: false, innerHTML: "", textContent: "", value: 0, offsetHeight: 100,
     classList: { add() {}, remove() {}, toggle() { return false; }, contains() { return false; } },
-    addEventListener() {}, querySelectorAll() { return []; }, querySelector() { return el(); },
+    addEventListener(type, fn) { t["on" + type] = fn; }, querySelectorAll() { return []; }, querySelector() { return el(); },
     setAttribute(k, v) { t["@" + k] = v; }, getAttribute(k) { return t["@" + k] ?? null; },
     scrollIntoView() {}, closest() { return el(); },
     getBoundingClientRect() { return { top: 0, bottom: 0, height: 0 }; },
@@ -38,10 +38,11 @@ function load(pageScript, hash, exportNames, common = V2.common, search = "") {
   const els = {}, replaced = [], navigated = [];
   const seg = ["easy", "normal", "hard"].map((d) => { const e = el(); e["@data-diff"] = d; return e; });
   if (pageScript.includes("data-mode")) { const g = el(); g["@data-mode"] = "gekimuzu"; seg.push(g); }
+  const paletteBtns = ["basic", "pro"].map((p) => { const e = el(); e["@data-palette"] = p; return e; });
   const document = {
     getElementById: (id) => els[id] || (els[id] = el()),
     querySelector: () => el(),
-    querySelectorAll: (s) => (s === ".app-header .seg button" || s === ".seg button" ? seg : []),
+    querySelectorAll: (s) => (s === ".app-header .seg button" || s === ".seg button" ? seg : s === ".palette-seg button" ? paletteBtns : []),
     body: el(),
     fonts: null,
   };
@@ -56,7 +57,7 @@ function load(pageScript, hash, exportNames, common = V2.common, search = "") {
   const src = common + "\n" + pageScript + "\nreturn {" + exportNames + "};";
   const api = new Function("document", "window", "location", "history", "getComputedStyle", src)(
     document, window, location, history, () => ({ rowGap: "14px", top: "8px" }));
-  return { api, els, seg, replaced, navigated };
+  return { api, els, seg, paletteBtns, replaced, navigated };
 }
 const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide, canChange";
 
@@ -456,6 +457,32 @@ Object.assign(tests, {
       drops = Object.assign({}, drops); drops[mv[0].paint.id] = (drops[mv[0].paint.id] || 0) + mv[0].delta; cur = mv[0].dE;
     }
     assert.ok(cur <= 4, "ヒントで ΔE " + cur.toFixed(1) + " " + JSON.stringify(drops));
+  },
+  "パレットを切り替えても見本の色は変わらない（作れる配合ならそのまま、作れなければ色の見本に）"() {
+    const r = load(indexScript, "", IDX + ", PALETTE");
+    const click = (name) => { const b = r.paletteBtns.find((e) => e["@data-palette"] === name); b.onclick.call(b); };
+    // 黒なしの配合の見本: 実践 11 色でもそのまま（難易度つきの配合の見本のまま）
+    let t = r.api.targetFromRecipe({ C: 6, M: 0, Y: 10, W: 5, K: 0 });
+    r.api.state.target = t;
+    click("pro");
+    assert.strictEqual(r.api.state.target, t);
+    assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
+    // 中間色入りの見本を基本 5 色に: 同じ色の色の見本になる
+    t = r.api.targetFromRecipe({ OY: 8, BR: 2, W: 6 });
+    r.api.state.target = t;
+    r.api.state.drops = { OY: 3 };
+    click("basic");
+    assert.strictEqual(r.api.state.target.recipe, null);
+    assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
+    assert.ok(r.api.state.target.best && !("OY" in r.api.state.target.best.recipe), "基本 5 色で限界を出し直す");
+    assert.strictEqual(Object.values(r.api.state.drops).reduce((a, b) => a + b, 0), 0, "配合は空に戻す");
+    // 黒入りの見本を実践 11 色に: 同じ色の色の見本になり、黒を使わずに限界を出す
+    t = r.api.targetFromRecipe({ C: 8, Y: 6, W: 4, K: 2 });
+    r.api.state.target = t;
+    click("pro");
+    assert.strictEqual(r.api.state.target.recipe, null);
+    assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
+    assert.ok(!("K" in r.api.state.target.best.recipe));
   },
   "実践 11 色: 作れる色の限界は基本 5 色より悪くならない（中間色で届く色が増える）"() {
     const r = load(indexScript, "", IDX + ", setPalette");
