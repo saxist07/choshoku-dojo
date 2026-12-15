@@ -752,8 +752,10 @@
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
           '<div class="share-row">' +
             '<a class="btn share-btn" id="shareBtn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
-            '<a class="btn" id="saveImageBtn" download="choshoku-dojo-result.png" hidden>結果画像を保存</a>' +
-            '<a class="btn" id="saveRecordBtn" download="choshoku-dojo-record.png" hidden>配合つきで保存</a>' +
+            '<div class="save-row">' +
+              '<a class="btn" id="saveImageBtn" download="choshoku-dojo-result.png" hidden>結果画像を保存</a>' +
+              '<a class="btn" id="saveRecordBtn" download="choshoku-dojo-record.png" hidden>配合つきで保存</a>' +
+            '</div>' +
           '</div>' +
           recipeHtml;
         bindShareButton(r, dE);

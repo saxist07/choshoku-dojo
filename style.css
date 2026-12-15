@@ -400,6 +400,9 @@ body.gekimuzu .paint-slider-row input[type="range"] { cursor: default; opacity: 
 .palette-seg { display: flex; margin: 10px 0 12px; border-radius: 12px; }
 .palette-seg button { flex: 1 1 0; }
 
-/* 結果のシェア（X で結果をシェア＋結果画像を保存） */
-.share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.share-row .btn { text-decoration: none; display: inline-flex; align-items: center; }
+/* 結果のシェア：1 段目に「X で結果をシェア」、2 段目に保存ボタン 2 つを同じ幅で並べる */
+.share-row { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; max-width: 440px; }
+.share-row .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.save-row { display: flex; gap: 8px; }
+.save-row .btn { flex: 1 1 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; font-size: .84rem; }
+.save-row .btn[hidden] { display: none; }
