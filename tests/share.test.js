@@ -503,6 +503,20 @@ Object.assign(tests, {
     assert.strictEqual(r.api.sharePercentText(0), "0%");
     assert.strictEqual(r.api.sharePercentText(0.456), "46%");
   },
+  "見本の生成: 色相が偏らず（赤と緑ばかりにならない）、どれもヒントに従えば ΔE 4 以下まで届く"() {
+    for (const [search, diff] of [["", "normal"], ["", "hard"], ["?palette=pro", "normal"]]) {
+      const r = load(indexScript, "", IDX + ", genTarget, hueBand, hintReaches", V2.common, search);
+      r.api.state.difficulty = diff;
+      const N = 400, count = Array(8).fill(0);
+      for (let i = 0; i < N; i++) {
+        const t = r.api.genTarget();
+        count[r.api.hueBand(t.lab)]++;
+        if (i < 60) assert.ok(r.api.hintReaches(t), `${search} ${diff}: ヒントで届かない見本 ${JSON.stringify(t.recipe)}`);
+      }
+      // 8 つの色相の帯（赤紫・赤・橙・黄・緑・水色・青・紫）がどれも 6% 以上（均等なら 12.5%）
+      count.forEach((c, i) => assert.ok(c / N >= 0.06, `${search} ${diff}: 帯 ${i} が ${(c / N * 100).toFixed(0)}%`));
+    }
+  },
   "パレットを切り替えても見本の色は変わらない（作れる配合ならそのまま、作れなければ色の見本に）"() {
     const r = load(indexScript, "", IDX + ", PALETTE");
     const click = (name) => { const b = r.paletteBtns.find((e) => e["@data-palette"] === name); b.onclick.call(b); };
