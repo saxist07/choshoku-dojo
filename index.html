@@ -184,9 +184,12 @@
       function genTarget() {
         for (var attempt = 0; attempt < 120; attempt++) {
           var recipe = emptyDrops();
-          // 主役・くすませ役の候補は有彩色（基本 5 色なら三原色、実践 11 色なら中間色やブラウンも）
+          // 主役・くすませ役の候補は有彩色（基本 5 色なら三原色、実践 11 色なら中間色・ブラウンも）
           var chromatic = PAINTS.filter(function (p) { return p.id !== "W" && p.id !== "K"; }).map(function (p) { return p.id; });
           var order = pickN(chromatic, chromatic.length);
+          // 暗く濁らせる役: 基本 5 色は黒、黒のない実践 11 色はブラウン（主役やくすませ役と重なれば足し込む）
+          var dull = recipe.K !== undefined ? "K" : "BR";
+          var addDull = function (n) { recipe[dull] = (recipe[dull] || 0) + n; };
           if (state.difficulty === "easy") {
             order.slice(0, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
             if (Math.random() < 0.45) recipe.W = rnd(4, 14);
@@ -194,12 +197,12 @@
             order.slice(0, 2).forEach(function (id) { recipe[id] = rnd(5, 18); });
             if (Math.random() < 0.55) recipe[order[2]] = rnd(1, 3);
             if (Math.random() < 0.6) recipe.W = rnd(3, 16);
-            if (Math.random() < 0.25) recipe.K = 1;
+            if (Math.random() < 0.25) addDull(1);
           } else {
             order.slice(0, 2).forEach(function (id) { recipe[id] = rnd(4, 17); });
             if (Math.random() < 0.75) recipe[order[2]] = rnd(1, 4);
             if (Math.random() < 0.75) recipe.W = rnd(3, 18);
-            if (Math.random() < 0.45) recipe.K = rnd(1, 2);
+            if (Math.random() < 0.45) addDull(rnd(1, 2));
           }
           var rgb = mixRGB(recipe);
           var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
@@ -761,7 +764,8 @@
         if (PALETTE === "pro") tags.push("実践11色");
         var text = "模型調色道場" + (tags.length ? "【" + tags.join("・") + "】" : "") + (t.recipe ? "" : "の色の見本") + "で" + result +
           (state.gekimuzu ? "入れた塗料は戻せない一発勝負。" : "") + (t.recipe ? "同じ見本" : "同じ色") + "に挑戦してみて #模型調色道場";
-        var url = siteBaseUrl() + "result.html" + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops, state.gekimuzu, PALETTE);
+        // 実践 11 色は専用のリンクカード（ogp-pro.png）を出すため、結果ページを分ける（中身は同じ）
+        var url = siteBaseUrl() + (PALETTE === "pro" ? "result-pro.html" : "result.html") + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops, state.gekimuzu, PALETTE);
         return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
       }
 

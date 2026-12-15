@@ -421,8 +421,8 @@ Object.assign(tests, {
     assert.ok(html.includes('href="index.html' + h + '">げきむずで同じ見本に挑戦する</a>'));
   },
   "実践 11 色: シェア URL は 11 色分の配合を持ち、読み取ると戻る（基本 5 色の URL は従来どおり）"() {
-    const PT = { C: 0, M: 0, Y: 0, OY: 3, O: 0, G: 12, P: 0, V: 0, BR: 2, W: 8, K: 0 };
-    const PM = { C: 1, M: 0, Y: 0, OY: 2, O: 0, G: 14, P: 0, V: 0, BR: 3, W: 9, K: 0 };
+    const PT = { C: 0, M: 0, Y: 0, OY: 3, O: 0, R: 0, G: 12, B: 0, V: 0, BR: 2, W: 8 };
+    const PM = { C: 1, M: 0, Y: 0, OY: 2, O: 0, R: 1, G: 14, B: 0, V: 0, BR: 3, W: 9 };
     const h = api.buildShareHash("normal", PT, PM, false, "pro");
     assert.match(h, /^#r=[A-Za-z0-9_-]{34}$/);
     assert.deepStrictEqual(api.parseShareHash(h), { difficulty: "normal", target: PT, rgb: null, mine: PM, gekimuzu: false, palette: "pro" });
@@ -438,8 +438,11 @@ Object.assign(tests, {
   "実践 11 色: ?palette=pro で開くと 11 色で見本を作り、ヒントに従えば近づける"() {
     const r = load(indexScript, "", IDX + ", genTarget, PALETTE", V2.common, "?palette=pro");
     assert.strictEqual(r.api.PALETTE, "pro");
-    assert.deepStrictEqual(r.api.PAINTS.map((p) => p.id), ["C", "M", "Y", "OY", "O", "G", "P", "V", "BR", "W", "K"]);
+    assert.deepStrictEqual(r.api.PAINTS.map((p) => p.id), ["C", "M", "Y", "OY", "O", "R", "G", "B", "V", "BR", "W"]);
     assert.ok(Object.keys(r.api.state.target.recipe).length === 11);
+    // 黒は使わない（暗さ・濁りはブラウンなどで作る）
+    for (let i = 0; i < 30; i++) assert.ok(!("K" in r.api.genTarget().recipe));
+    assert.ok(!("K" in r.api.bestRecipeFor(r.api.targetFromRgb([40, 40, 40]).lab).recipe));
     // 中間色とブラウンで作った見本に、ヒント（最初の一手＋足す一手）だけで近づける
     const t = r.api.targetFromRecipe({ G: 10, BR: 2, W: 8 });
     r.api.state.target = t;
@@ -463,13 +466,21 @@ Object.assign(tests, {
       assert.ok(p <= b + 0.3, `${rgb}: 基本 ${b.toFixed(2)} / 実践 ${p.toFixed(2)}`);
     }
   },
+  "実践 11 色: 専用の結果ページは result.html と本文が同じで、リンクカードだけ違う"() {
+    const body = (f) => read(f).split("<body>")[1];
+    assert.strictEqual(body("result-pro.html"), body("result.html"));
+    assert.ok(read("result-pro.html").includes('og:image" content="https://saxist07.github.io/choshoku-dojo/ogp-pro.png"'));
+    assert.ok(fs.existsSync(path.join(root, "ogp-pro.png")));
+  },
   "実践 11 色: シェア文・結果ページ・挑戦リンクに実践 11 色が入る"() {
     const r = load(indexScript, "", IDX, V2.common, "?mode=gekimuzu&palette=pro");
     r.api.state.drops = { G: 3, BR: 1 };
     r.api.showResult();
     const intent = new URL(r.els.resultPanel.innerHTML.match(/href="([^"]+)"/)[1].replace(/&amp;/g, "&"));
     assert.match(intent.searchParams.get("text"), /^模型調色道場【げきむず・実践11色】でランク/);
-    const hash = new URL(intent.searchParams.get("url")).hash;
+    const shareUrl = new URL(intent.searchParams.get("url"));
+    assert.strictEqual(shareUrl.pathname, "/choshoku-dojo/result-pro.html", "専用のリンクカードのページへ");
+    const hash = shareUrl.hash;
     const shared = api.parseShareHash(hash);
     assert.ok(shared.gekimuzu && shared.palette === "pro");
     const html = load(resultScript, hash, "judge").els.resultCard.innerHTML;

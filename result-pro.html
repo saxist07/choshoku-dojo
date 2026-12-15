@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- 実践 11 色の結果ページ。リンクカード（OGP）だけを変えるための result.html の写し。本文（body 以下）は result.html と同じに保つ（テストで確認） -->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="模型調色道場（実践 11 色）でシェアされた調色の結果です。同じ見本に挑戦できます。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="模型調色道場の結果（実践 11 色）" />
+    <meta property="og:description" content="中間色とブラウンで、黒を使わずに作った調色の結果です。同じ見本に挑戦してみよう。" />
+    <meta property="og:url" content="https://saxist07.github.io/choshoku-dojo/result-pro.html" />
+    <meta property="og:image" content="https://saxist07.github.io/choshoku-dojo/ogp-pro.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:," />
+    <title>模型調色道場の結果（実践 11 色）</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
+    <link rel="stylesheet" href="style.css?v=11" />
+  </head>
+  <body>
+    <main>
+      <header class="app-header">
+        <h1><a href="index.html">模型調色道場</a></h1>
+      </header>
+
+      <!-- シェアされた結果（URL のハッシュから描画） -->
+      <section class="card result-card" id="resultCard" aria-label="シェアされた結果"></section>
+
+      <!-- 注意書き -->
+      <footer class="fineprint">※ このアプリの混色は、塗料の混色計算で使われる Kubelka-Munk 理論（各塗料の光の吸収と散乱の比を配合の割合で平均する方法）で近似し、見本との差は知覚的に均等な Lab 色空間の ΔE（CIEDE2000）で判定しています。実際の塗料の発色とは異なる場合があります。アクセス解析に Cloudflare Web Analytics を使用しています（Cookie は使用しません）。
+        <div class="credits">
+          © 2026 Full Blast Works ·
+          <a href="https://github.com/saxist07/choshoku-dojo/blob/main/LICENSE">MIT License</a> ·
+          <a href="https://github.com/saxist07/choshoku-dojo">GitHub</a> ·
+          <a href="https://x.com/saxist07" aria-label="X（@saxist07）">X</a>
+        </div>
+      </footer>
+    </main>
+
+    <script src="common.js?v=8"></script>
+    <script>
+      "use strict";
+
+      /* シェアされた結果を描画する。ΔE とランクは URL の配合から計算し直す */
+      function renderSharedResult() {
+        var card = document.getElementById("resultCard");
+        var shared = parseShareHash(location.hash);
+        if (!shared || !shared.mine) {
+          card.innerHTML =
+            '<h2>結果を表示できませんでした</h2>' +
+            '<p class="result-lead">リンクが途中で切れているか、形式が正しくない可能性があります。</p>' +
+            '<a class="finish-btn" href="index.html">模型調色道場で遊ぶ</a>';
+          return;
+        }
+        setPalette(shared.palette);  // 判定・配合の一例・答え合わせは、シェアした人と同じパレットで
+        var isColor = !shared.target;  // 色の見本（画像などから作った見本。配合がない）
+        var j = judge(targetOfShared(shared), shared.mine);
+        var best = isColor ? bestRecipeFor(j.target.lab) : null;
+        var rank = rankWithLimit(j.dE, best ? best.dE : null);
+        var score = scoreFromDE(j.dE);
+        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine, shared.gekimuzu, shared.palette);
+        var recipeHtml;
+        if (isColor) {
+          recipeHtml = '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">探索で見つけた一番近い配合（ΔE ' + best.dE.toFixed(1) + '）</span></h3>' +
+            '<p class="recipe-note">見本の色は ' + toHex(j.target.rgb) + ' です。</p>' +
+            recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, best.recipe, best.rgb, "配合の一例") + '</div>';
+        } else {
+          recipeHtml = '<div class="recipe"><h3>配合の答え合わせ<span class="h2-sub">色は割合で決まります</span></h3>' +
+            recipeCompareHtml("シェアした人の配合", shared.mine, j.mine.rgb, shared.target, j.target.rgb) + '</div>';
+        }
+        card.innerHTML =
+          '<div class="result-head"><div class="rank">' + rank.rank + '</div>' +
+          '<div><div class="r-title">' + rank.title + '</div>' +
+          '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ ' +
+            (shared.gekimuzu ? 'げきむず（塗料を戻せない一発勝負）' + (isColor ? '・色の見本' : '') : isColor ? '色の見本' : '難易度 ' + DIFFICULTY_LABELS[shared.difficulty]) +
+            (shared.palette === "pro" ? ' ／ 実践 11 色' : '') + '</div></div></div>' +
+          (rank.reached ? '<p class="result-lead">' + rank.comment + '</p>' : '') +
+          '<div class="result-score">' +
+            '<div class="score-main"><span class="score-label">一致度</span><span class="score-num">' + score + '<small>%</small></span></div>' +
+            '<div class="meter" role="img" aria-label="一致度 ' + score + '%"><div class="meter-fill" style="width:' + score + '%;background:' + meterColor(j.dE) + '"></div></div>' +
+          '</div>' +
+          '<div class="swatches">' +
+            '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.target.rgb.join(",") + ')"></div><figcaption><span class="sw-name">見本</span></figcaption></figure>' +
+            '<figure class="sw"><div class="sw-box" style="background:rgb(' + j.mine.rgb.join(",") + ')"></div><figcaption><span class="sw-name">シェアした人の調色</span></figcaption></figure>' +
+          '</div>' +
+          '<a class="finish-btn" href="' + escapeHtml(challengeHref) + '">' + (shared.gekimuzu ? 'げきむずで' : '') + (isColor ? '同じ色に挑戦する' : '同じ見本に挑戦する') + '</a>' +
+          '<details class="spoiler"><summary>配合を見る（ネタバレ注意）</summary>' + recipeHtml + '</details>';
+      }
+      // 旧版（版 1）のリンクは、凍結した v1/ で投稿当時の計算のまま表示する
+      if (!redirectLegacyShare("result.html")) {
+        renderSharedResult();
+        window.addEventListener("hashchange", function () {
+          if (!redirectLegacyShare("result.html")) renderSharedResult();
+        });
+      }
+    </script>
+    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6ca87d825a324f268bdc021ebf103838"}'></script><!-- End Cloudflare Web Analytics -->
+  </body>
+</html>

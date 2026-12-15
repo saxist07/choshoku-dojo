@@ -2,7 +2,8 @@
 "use strict";
 
 /* ================= 塗料データ（実在の顔料に寄せたチップ色） =================
-   パレットは 2 種類: 基本 5 色（三原色＋白黒）と、中間色を足した実践 11 色。
+   パレットは 2 種類: 基本 5 色（三原色＋白黒）と、中間色を足して黒を抜いた実践 11 色
+   （黒は彩度を殺すので混ぜない、という実際の調色の考え方に合わせ、暗さや濁りはブラウン・補色・濃い色で作る）。
    ALL_PAINTS は全塗料（混色の計算用）、PAINTS は今のパレットの塗料（画面・探索・シェア用。setPalette で切り替える） */
 var ALL_PAINTS = [
   {
@@ -43,23 +44,28 @@ var ALL_PAINTS = [
     chip: [238, 100, 20]
   },
   {
+    id: "R", name: "レッド", css: "#be1923",
+    sub: "深みのある赤",
+    chip: [190, 25, 35]
+  },
+  {
     id: "G", name: "グリーン", css: "#00a050",
     sub: "鮮やかな緑",
     chip: [0, 160, 80]
   },
   {
-    id: "P", name: "パープル", css: "#7d2373",
-    sub: "赤みの紫",
-    chip: [125, 35, 115]
+    id: "B", name: "ブルー", css: "#0046aa",
+    sub: "赤みの青（コバルトブルー系）",
+    chip: [0, 70, 170]
   },
   {
     id: "V", name: "バイオレット", css: "#4b2d96",
-    sub: "青みの紫",
+    sub: "青紫",
     chip: [75, 45, 150]
   },
   {
     id: "BR", name: "ブラウン", css: "#693c23",
-    sub: "茶色。黒より穏やかに濁らせる",
+    sub: "茶色。黒の代わりに濁らせる",
     chip: [105, 60, 35]
   }
 ];
@@ -68,7 +74,7 @@ ALL_PAINTS.forEach(function (p) { if (!p.max) p.max = MAX_DROPS; });
 function paintsOf(ids) { return ids.map(function (id) { return paintById(id); }); }
 var PALETTES = {
   basic: paintsOf(["C", "M", "Y", "W", "K"]),
-  pro: paintsOf(["C", "M", "Y", "OY", "O", "G", "P", "V", "BR", "W", "K"])
+  pro: paintsOf(["C", "M", "Y", "OY", "O", "R", "G", "B", "V", "BR", "W"])
 };
 var PALETTE_LABELS = { basic: "基本 5 色", pro: "実践 11 色" };
 var PALETTE = "basic";
@@ -214,7 +220,7 @@ function targetFromRgb(rgb) {
 
 /* 今のパレットの塗料で作れる、指定した色に一番近い配合を探す（色の見本の「再現の限界」と「配合の一例」用）。
    近似探索なので最適とは限らない（そのため画面では「目安」として案内する）。
-   1. 有彩色の組み合わせ（基本 5 色は三原色の全組み合わせ、実践 11 色は 2 色まで）× 白の量 × 黒の有無から始めて、1 色ずつ ±1〜16 滴動かす山登り
+   1. 有彩色の組み合わせ（基本 5 色は三原色の全組み合わせ、実践 11 色は 2 色まで）× 白の量 × 黒の有無（黒のあるパレットだけ）から始めて、1 色ずつ ±1〜16 滴動かす山登り
    2. 良かった候補を、2 色を同時に動かす手と、全体を拡大・縮小する手（割合を細かく合わせる）でさらに詰める
    色は配合の割合で決まるので、滴数の上限（各色の max）の範囲で十分細かく探せる。 */
 function bestRecipeFor(lab) {
@@ -276,6 +282,7 @@ function bestRecipeFor(lab) {
   }
 
   var chromatic = ids.filter(function (id) { return id !== "W" && id !== "K"; });
+  var hasBlack = ids.indexOf("K") >= 0;
   var maxColors = chromatic.length <= 3 ? 3 : 2;
   var results = [];
   for (var mask = 0; mask < (1 << chromatic.length); mask++) {
@@ -283,11 +290,12 @@ function bestRecipeFor(lab) {
     for (var b = mask; b; b >>= 1) bits += b & 1;
     if (bits > maxColors) continue;
     [0, 12, 100, maxDropsOf("W")].forEach(function (w) {  // 淡い色は白を多くしないと届かないので、白の多い出発点も試す
-      (maxColors === 3 ? [0, 1] : [0]).forEach(function (k) {  // 色数の多いパレットは出発点が多いので、黒は山登りで足す
+      (hasBlack ? [0, 1] : [0]).forEach(function (k) {
         var r = {};
         ids.forEach(function (id) { r[id] = 0; });
         chromatic.forEach(function (id, ci) { if (mask & (1 << ci)) r[id] = 12; });
-        r.W = w; r.K = k;
+        r.W = w;
+        if (hasBlack) r.K = k;
         if (!valid(r)) return;
         results.push(climb(r, cost(r), singleMoves));
       });
