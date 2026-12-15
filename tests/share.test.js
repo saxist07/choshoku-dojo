@@ -469,7 +469,7 @@ Object.assign(tests, {
   "実践 11 色: 専用の結果ページは result.html と本文が同じで、リンクカードだけ違う"() {
     const body = (f) => read(f).split("<body>")[1];
     assert.strictEqual(body("result-pro.html"), body("result.html"));
-    assert.ok(read("result-pro.html").includes('og:image" content="https://saxist07.github.io/choshoku-dojo/ogp-pro.png"'));
+    assert.ok(read("result-pro.html").includes('og:image" content="https://saxist07.github.io/choshoku-dojo/ogp-pro.png?v=2"'));
     assert.ok(fs.existsSync(path.join(root, "ogp-pro.png")));
   },
   "実践 11 色: シェア文・結果ページ・挑戦リンクに実践 11 色が入る"() {
