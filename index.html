@@ -180,41 +180,120 @@
       }
       /* 混色は Kubelka-Munk なので、3 色目の原色や黒は少量でも強く暗く・くすませる。
          そのため「主役の 1〜2 色＋くすませ用の少量の 3 色目／黒＋白」で見本を作る。
-         明度の下限（L 30）は、真っ暗な見本ばかりにならないようにするため。 */
-      function genTarget() {
-        for (var attempt = 0; attempt < 120; attempt++) {
-          var recipe = emptyDrops();
-          // 主役・くすませ役の候補は有彩色（基本 5 色なら三原色、実践 11 色なら中間色・ブラウンも）
-          var chromatic = PAINTS.filter(function (p) { return p.id !== "W" && p.id !== "K"; }).map(function (p) { return p.id; });
-          var order = pickN(chromatic, chromatic.length);
-          // 暗く濁らせる役: 基本 5 色は黒、黒のない実践 11 色はブラウン（主役やくすませ役と重なれば足し込む）
-          var dull = recipe.K !== undefined ? "K" : "BR";
-          var addDull = function (n) { recipe[dull] = (recipe[dull] || 0) + n; };
-          if (state.difficulty === "easy") {
-            order.slice(0, rnd(1, 2)).forEach(function (id) { recipe[id] = rnd(7, 20); });
-            if (Math.random() < 0.45) recipe.W = rnd(4, 14);
-          } else if (state.difficulty === "normal") {
-            order.slice(0, 2).forEach(function (id) { recipe[id] = rnd(5, 18); });
-            if (Math.random() < 0.55) recipe[order[2]] = rnd(1, 3);
-            if (Math.random() < 0.6) recipe.W = rnd(3, 16);
-            if (Math.random() < 0.25) addDull(1);
-          } else {
-            order.slice(0, 2).forEach(function (id) { recipe[id] = rnd(4, 17); });
-            if (Math.random() < 0.75) recipe[order[2]] = rnd(1, 4);
-            if (Math.random() < 0.75) recipe.W = rnd(3, 18);
-            if (Math.random() < 0.45) addDull(rnd(1, 2));
-          }
-          var rgb = mixRGB(recipe);
-          var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
-          if (lab.L < 30 || lab.L > 92) continue;
-          if (chroma(lab) > 88) continue;
-          // 単色チップそのものは避ける（少しは混色になるように）
-          if (totalDrops(recipe) < 6) continue;
-          return { recipe: recipe, rgb: rgb, lab: lab };
+         明度の下限（L 30）は、真っ暗な見本ばかりにならないようにするため（暗すぎるときは白を足して持ち上げる）。
+         色相の偏りを防ぐため、先に狙う色相の帯を等確率で選び、その帯に入る見本が出るまで作り直す
+         （何もしないと、2 色を同量ずつ混ぜがちで赤と緑ばかりになり、暗い青・紫は下限で捨てられていた）。
+         ヒントに従うだけで ΔE 4 以下に届かない見本は出さない（hintReaches）。 */
+      var HUE_BANDS = [[-30, 20], [20, 50], [50, 75], [75, 105], [105, 170], [170, 240], [240, 290], [290, 330]];  // Lab の色相角（赤紫・赤・橙・黄・緑・水色・青・紫）
+      function hueBand(lab) {
+        var h = Math.atan2(lab.b, lab.a) * 180 / Math.PI;
+        if (h < -30) h += 360;
+        if (h >= 330) h -= 360;
+        for (var i = 0; i < HUE_BANDS.length; i++) if (h >= HUE_BANDS[i][0] && h < HUE_BANDS[i][1]) return i;
+        return -1;
+      }
+      /* 見本の候補を 1 つ作る。条件に合わなければ null */
+      function genTargetCandidate() {
+        var recipe = emptyDrops();
+        // 主役・くすませ役の候補は有彩色（基本 5 色なら三原色、実践 11 色なら中間色・ブラウンも）
+        var chromatic = PAINTS.filter(function (p) { return p.id !== "W" && p.id !== "K"; }).map(function (p) { return p.id; });
+        var order = pickN(chromatic, chromatic.length);
+        // 暗く濁らせる役: 基本 5 色は黒、黒のない実践 11 色はブラウン（主役やくすませ役と重なれば足し込む）
+        var dull = recipe.K !== undefined ? "K" : "BR";
+        var addDull = function (n) { recipe[dull] = (recipe[dull] || 0) + n; };
+        // 主役 1〜2 色。2 色目は 1 色目の 5〜100% の量にして、中間の色相（黄寄りの橙、青寄りの紫など）も出す
+        var mains = function (count, min, max) {
+          var first = rnd(min, max);
+          recipe[order[0]] = first;
+          if (count > 1) recipe[order[1]] = Math.max(1, Math.round(first * (0.05 + Math.random() * 0.95)));
+        };
+        if (state.difficulty === "easy") {
+          mains(rnd(1, 2), 7, 20);
+          if (Math.random() < 0.45) recipe.W = rnd(4, 14);
+        } else if (state.difficulty === "normal") {
+          mains(2, 5, 18);
+          if (Math.random() < 0.55) recipe[order[2]] = rnd(1, 3);
+          if (Math.random() < 0.6) recipe.W = rnd(3, 16);
+          if (Math.random() < 0.25) addDull(1);
+        } else {
+          mains(2, 4, 17);
+          if (Math.random() < 0.75) recipe[order[2]] = rnd(1, 4);
+          if (Math.random() < 0.75) recipe.W = rnd(3, 18);
+          if (Math.random() < 0.45) addDull(rnd(1, 2));
         }
-        return targetFromRecipe({ C: 8, M: 0, Y: 10, W: 4, K: 0 });
+        var rgb = mixRGB(recipe);
+        var lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        // 暗すぎる色（シアン＋マゼンタの青・紫など）は捨てずに白を足して持ち上げる
+        for (var lift = 0; lab.L < 30 && lift < 6; lift++) {
+          recipe.W += rnd(3, 8);
+          rgb = mixRGB(recipe);
+          lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        }
+        if (lab.L < 30 || lab.L > 92) return null;
+        if (chroma(lab) > 88) return null;
+        // 単色チップそのものは避ける（少しは混色になるように）
+        if (totalDrops(recipe) < 6) return null;
+        return { recipe: recipe, rgb: rgb, lab: lab };
+      }
+      function genTarget() {
+        var want = rnd(0, HUE_BANDS.length - 1);
+        var any = null;
+        for (var attempt = 0; attempt < 400; attempt++) {
+          var c = genTargetCandidate();
+          if (!c) continue;
+          // 灰色に近い色は色相がはっきりせず、どの帯にも入りやすいので、狙いには数えない（多く出すぎないように）
+          var hit = chroma(c.lab) >= 12 && hueBand(c.lab) === want;
+          if (!hit && any) continue;
+          // ヒントに従えば届く見本だけを出す（白で持ち上げた暗い青など、足すだけのヒントでは届きにくい色を避ける）
+          if (!hintReaches(c)) continue;
+          if (hit) return c;
+          any = c;
+        }
+        return any || targetFromRecipe({ C: 8, M: 0, Y: 10, W: 4, K: 0 });
       }
       /* ================= ガイド生成 ================= */
+      /* 最初の一手：
+         - 作れる一番近い配合が白主体（白が 75% 以上）なら、白をその量だけ入れてベースにする。
+           淡い色は原色の着色力が強いので、白をたっぷり入れてから原色を 1 滴ずつ足さないと届かない
+         - それ以外は、単色で一番近い有彩色を 15 滴（黒は勧めない） */
+      function firstHintMove(t) {
+        var best = null;
+        var ideal = targetBest(t);
+        if (share(ideal.recipe, "W") >= 0.75) {
+          return { paint: paintById("W"), n: Math.max(40, Math.floor(ideal.recipe.W / 10) * 10) };
+        }
+        PAINTS.forEach(function (p) {
+          var id = p.id;
+          if (id === "W" || id === "K") return;
+          var trial = {};
+          trial[id] = 15;
+          var rgb = mixRGB(trial);
+          var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), t.lab);
+          if (!best || dE < best.dE) best = { paint: paintById(id), n: 15, dE: dE };
+        });
+        return best;
+      }
+      /* ヒント（最初の一手＋足す一手の先頭）に従うだけで ΔE 4 以下まで届くか。見本を出す前の確認に使う */
+      var HINT_GOAL_DE = 4;
+      function hintReaches(t) {
+        var saved = state.target;
+        state.target = t;  // ヒントの試算は state.target を見本として使うので、一時的に差し替える
+        try {
+          var m = firstHintMove(t);
+          var drops = {};
+          drops[m.paint.id] = m.n;
+          var cur = deltaE00(targetFromRecipe(drops).lab, t.lab);
+          for (var i = 0; i < 60 && cur > HINT_GOAL_DE; i++) {
+            var mv = bestAddMoves(drops, cur);
+            if (!mv.length) break;
+            drops = mv[0].drops;
+            cur = mv[0].dE;
+          }
+          return cur <= HINT_GOAL_DE;
+        } finally {
+          state.target = saved;
+        }
+      }
       function simulate(drops, id, delta) {
         var copy = {};
         PAINTS.forEach(function (p) { copy[p.id] = drops[p.id] || 0; });
@@ -353,25 +432,7 @@
         var total = totalDrops(state.drops);
 
         if (total === 0) {
-          // 最初の一手：
-          // - 5 色で作れる一番近い配合が白主体（白が 75% 以上）なら、白をその量だけ入れてベースにする。
-          //   淡い色は原色の着色力が強いので、白をたっぷり入れてから原色を 1 滴ずつ足さないと届かない
-          // - それ以外は、単色で一番近い有彩色を 15 滴（黒は勧めない）
-          var best = null;
-          var ideal = targetBest(state.target);
-          if (share(ideal.recipe, "W") >= 0.75) {
-            best = { paint: paintById("W"), n: Math.max(40, Math.floor(ideal.recipe.W / 10) * 10) };
-          } else {
-            PAINTS.forEach(function (p) {
-              var id = p.id;
-              if (id === "W" || id === "K") return;
-              var trial = {};
-              trial[id] = 15;
-              var rgb = mixRGB(trial);
-              var dE = deltaE00(rgbToLab(rgb[0], rgb[1], rgb[2]), state.target.lab);
-              if (!best || dE < best.dE) best = { paint: paintById(id), n: 15, dE: dE };
-            });
-          }
+          var best = firstHintMove(state.target);
           var lead = best.paint.id === "W"
             ? '淡い色や灰色に近い色は、まず<strong>ホワイト</strong>をたっぷり入れてベースにし、原色を 1 滴ずつ足していくのが近道です。'
             : 'まずは見本に一番近い' + (PALETTE === "pro" ? '色の塗料' : '原色') + 'から始めるのがコツです。この見本なら <strong>' + escapeHtml(best.paint.name) + '</strong> から入るのが近道です。';
