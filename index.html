@@ -896,9 +896,16 @@
           usePalette(name);
           // 見本の色は変えない。配合の見本がこのパレットの塗料だけで作れるならそのまま、
           // 作れない（黒入り→実践 11 色、中間色入り→基本 5 色）なら同じ色を色の見本にして限界を出し直す
+          // 案内は出さない（出ていた案内も、前のパレットの限界などが古くなるので閉じる）
           var t = state.target;
-          if (t.recipe && recipeFitsPalette(t.recipe)) startTarget(t);
-          else startColorTarget(t.rgb, "パレットを切り替えました", "同じ見本の色のまま、" + PALETTE_LABELS[PALETTE] + "で挑戦します。");
+          document.getElementById("sharedBanner").hidden = true;
+          if (t.recipe && recipeFitsPalette(t.recipe)) {
+            startTarget(t);
+          } else {
+            var c = targetFromRgb(t.rgb);
+            targetBest(c);
+            startTarget(c);
+          }
         });
       }
       var guideToggleBtn = document.getElementById("guideToggle");

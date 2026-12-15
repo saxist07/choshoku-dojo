@@ -476,6 +476,7 @@ Object.assign(tests, {
     assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
     assert.ok(r.api.state.target.best && !("OY" in r.api.state.target.best.recipe), "基本 5 色で限界を出し直す");
     assert.strictEqual(Object.values(r.api.state.drops).reduce((a, b) => a + b, 0), 0, "配合は空に戻す");
+    assert.strictEqual(r.els.sharedBanner.hidden, true, "案内は出さない");
     // 黒入りの見本を実践 11 色に: 同じ色の色の見本になり、黒を使わずに限界を出す
     t = r.api.targetFromRecipe({ C: 8, Y: 6, W: 4, K: 2 });
     r.api.state.target = t;
