@@ -26,7 +26,7 @@ function el() {
   const t = {
     style: {}, hidden: false, innerHTML: "", textContent: "", value: 0, offsetHeight: 100,
     classList: { add() {}, remove() {}, toggle() { return false; }, contains() { return false; } },
-    addEventListener() {}, querySelectorAll() { return []; }, querySelector() { return el(); },
+    addEventListener(type, fn) { t["on" + type] = fn; }, querySelectorAll() { return []; }, querySelector() { return el(); },
     setAttribute(k, v) { t["@" + k] = v; }, getAttribute(k) { return t["@" + k] ?? null; },
     scrollIntoView() {}, closest() { return el(); },
     getBoundingClientRect() { return { top: 0, bottom: 0, height: 0 }; },
@@ -38,10 +38,11 @@ function load(pageScript, hash, exportNames, common = V2.common, search = "") {
   const els = {}, replaced = [], navigated = [];
   const seg = ["easy", "normal", "hard"].map((d) => { const e = el(); e["@data-diff"] = d; return e; });
   if (pageScript.includes("data-mode")) { const g = el(); g["@data-mode"] = "gekimuzu"; seg.push(g); }
+  const paletteBtns = ["basic", "pro"].map((p) => { const e = el(); e["@data-palette"] = p; return e; });
   const document = {
     getElementById: (id) => els[id] || (els[id] = el()),
     querySelector: () => el(),
-    querySelectorAll: (s) => (s === ".seg button" ? seg : []),
+    querySelectorAll: (s) => (s === ".app-header .seg button" || s === ".seg button" ? seg : s === ".palette-seg button" ? paletteBtns : []),
     body: el(),
     fonts: null,
   };
@@ -56,7 +57,7 @@ function load(pageScript, hash, exportNames, common = V2.common, search = "") {
   const src = common + "\n" + pageScript + "\nreturn {" + exportNames + "};";
   const api = new Function("document", "window", "location", "history", "getComputedStyle", src)(
     document, window, location, history, () => ({ rowGap: "14px", top: "8px" }));
-  return { api, els, seg, replaced, navigated };
+  return { api, els, seg, paletteBtns, replaced, navigated };
 }
 const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide, canChange";
 
@@ -69,6 +70,14 @@ function encodeBytes(bytes, withChecksum = true) {
   const all = withChecksum ? bytes.concat([api.shareChecksum(bytes)]) : bytes;
   let out = "", prev = 0;
   all.forEach((b, i) => { prev = (b ^ api.SHARE_KEY[i] ^ prev) & 255; out += String.fromCharCode(prev); });
+  return "#r=" + Buffer.from(out, "latin1").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// 実践 11 色（25 バイト）用。チェックサムを付けて同じ手順で符号化する
+function encodeLong(bytes) {
+  const all = bytes.concat([api.shareChecksum(bytes)]);
+  let out = "", prev = 0;
+  all.forEach((b, i) => { prev = (b ^ api.SHARE_KEY[i % api.SHARE_KEY.length] ^ prev) & 255; out += String.fromCharCode(prev); });
   return "#r=" + Buffer.from(out, "latin1").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -101,8 +110,8 @@ const tests = {
   },
   "生成した URL を読み取ると元に戻る（配合あり／なし）"() {
     assert.match(hTM, /^#r=[A-Za-z0-9_-]{18}$/);
-    assert.deepStrictEqual(api.parseShareHash(hTM), { difficulty: "hard", target: T, rgb: null, mine: M, gekimuzu: false });
-    assert.deepStrictEqual(api.parseShareHash(hT), { difficulty: "hard", target: T, rgb: null, mine: null, gekimuzu: false });
+    assert.deepStrictEqual(api.parseShareHash(hTM), { difficulty: "hard", target: T, rgb: null, mine: M, gekimuzu: false, palette: "basic" });
+    assert.deepStrictEqual(api.parseShareHash(hT), { difficulty: "hard", target: T, rgb: null, mine: null, gekimuzu: false, palette: "basic" });
     assert.notStrictEqual(hT, hTM);
     assert.notStrictEqual(api.buildShareHash("easy", T, M), hTM, "難易度が違えば別の符号");
   },
@@ -247,7 +256,7 @@ Object.assign(tests, {
   "色の見本: URL の往復（難易度なし・RGB）"() {
     const h = api.buildShareHash("hard", { rgb: [233, 190, 160] }, M);
     assert.match(h, /^#r=[A-Za-z0-9_-]{18}$/);
-    assert.deepStrictEqual(api.parseShareHash(h), { difficulty: null, target: null, rgb: [233, 190, 160], mine: M, gekimuzu: false });
+    assert.deepStrictEqual(api.parseShareHash(h), { difficulty: null, target: null, rgb: [233, 190, 160], mine: M, gekimuzu: false, palette: "basic" });
     assert.deepStrictEqual(api.parseShareHash(api.buildShareHash(null, { rgb: [0, 255, 0] })).rgb, [0, 255, 0]);
   },
   "一番近い配合の探索: 配合から作った色はほぼ完全に、淡い色は白を多く使って近づける"() {
@@ -361,7 +370,7 @@ Object.assign(tests, {
   "げきむず: シェア URL にモードが入り、読み取ると戻る（通常の URL は従来と同じ符号）"() {
     const h = api.buildShareHash("hard", T, M, true);
     assert.notStrictEqual(h, hTM);
-    assert.deepStrictEqual(api.parseShareHash(h), { difficulty: "hard", target: T, rgb: null, mine: M, gekimuzu: true });
+    assert.deepStrictEqual(api.parseShareHash(h), { difficulty: "hard", target: T, rgb: null, mine: M, gekimuzu: true, palette: "basic" });
     assert.strictEqual(api.parseShareHash(api.buildShareHash(null, { rgb: [1, 2, 3] }, M, true)).gekimuzu, true);
     assert.strictEqual(api.buildShareHash("hard", T, M, false), hTM);
     // 知らないフラグ・範囲外の種類は弾く
@@ -411,6 +420,104 @@ Object.assign(tests, {
     const html = load(resultScript, h, "judge").els.resultCard.innerHTML;
     assert.ok(html.includes("／ げきむず（塗料を戻せない一発勝負）</div>") && !html.includes("難易度"));
     assert.ok(html.includes('href="index.html' + h + '">げきむずで同じ見本に挑戦する</a>'));
+  },
+  "実践 11 色: シェア URL は 11 色分の配合を持ち、読み取ると戻る（基本 5 色の URL は従来どおり）"() {
+    const PT = { C: 0, M: 0, Y: 0, OY: 3, O: 0, R: 0, G: 12, B: 0, V: 0, BR: 2, W: 8 };
+    const PM = { C: 1, M: 0, Y: 0, OY: 2, O: 0, R: 1, G: 14, B: 0, V: 0, BR: 3, W: 9 };
+    const h = api.buildShareHash("normal", PT, PM, false, "pro");
+    assert.match(h, /^#r=[A-Za-z0-9_-]{34}$/);
+    assert.deepStrictEqual(api.parseShareHash(h), { difficulty: "normal", target: PT, rgb: null, mine: PM, gekimuzu: false, palette: "pro" });
+    const hc = api.buildShareHash(null, { rgb: [10, 20, 30] }, PM, true, "pro");
+    assert.deepStrictEqual(api.parseShareHash(hc), { difficulty: null, target: null, rgb: [10, 20, 30], mine: PM, gekimuzu: true, palette: "pro" });
+    assert.strictEqual(api.buildShareHash("hard", T, M, false, "basic"), hTM);
+    // パレットと長さの食い違い・範囲外は弾く
+    assert.strictEqual(api.parseShareHash(encodeBytes([2, 0x21, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])), null);
+    assert.strictEqual(api.parseShareHash(encodeLong([2, 1].concat(Array(22).fill(1)))), null, "フラグなしで 25 バイト");
+    assert.strictEqual(api.parseShareHash(encodeLong([2, 0x21, 0, 0, 0, 41].concat(Array(18).fill(0)))), null, "中間色が 40 滴超");
+    assert.strictEqual(api.parseShareHash(encodeLong([2, 0x23, 1, 2, 3, 0, 0, 0, 0, 0, 0, 1].concat(Array(12).fill(0)))), null, "色の見本の空き領域が 0 でない");
+  },
+  "実践 11 色: ?palette=pro で開くと 11 色で見本を作り、ヒントに従えば近づける"() {
+    const r = load(indexScript, "", IDX + ", genTarget, PALETTE", V2.common, "?palette=pro");
+    assert.strictEqual(r.api.PALETTE, "pro");
+    assert.deepStrictEqual(r.api.PAINTS.map((p) => p.id), ["C", "M", "Y", "OY", "O", "R", "G", "B", "V", "BR", "W"]);
+    assert.ok(Object.keys(r.api.state.target.recipe).length === 11);
+    // 黒は使わない（暗さ・濁りはブラウンなどで作る）
+    for (let i = 0; i < 30; i++) assert.ok(!("K" in r.api.genTarget().recipe));
+    assert.ok(!("K" in r.api.bestRecipeFor(r.api.targetFromRgb([40, 40, 40]).lab).recipe));
+    // 中間色とブラウンで作った見本に、ヒント（最初の一手＋足す一手）だけで近づける
+    const t = r.api.targetFromRecipe({ G: 10, BR: 2, W: 8 });
+    r.api.state.target = t;
+    r.api.state.drops = {};
+    r.api.buildGuide();
+    const m = /data-apply="(\w+):(\d+)"/.exec(r.els.guideBody.innerHTML);
+    let drops = { [m[1]]: +m[2] }, cur = r.api.judge(t, drops).dE;
+    for (let i = 0; i < 60; i++) {
+      const mv = r.api.bestAddMoves(drops, cur);
+      if (!mv.length) break;
+      drops = Object.assign({}, drops); drops[mv[0].paint.id] = (drops[mv[0].paint.id] || 0) + mv[0].delta; cur = mv[0].dE;
+    }
+    assert.ok(cur <= 4, "ヒントで ΔE " + cur.toFixed(1) + " " + JSON.stringify(drops));
+  },
+  "パレットを切り替えても見本の色は変わらない（作れる配合ならそのまま、作れなければ色の見本に）"() {
+    const r = load(indexScript, "", IDX + ", PALETTE");
+    const click = (name) => { const b = r.paletteBtns.find((e) => e["@data-palette"] === name); b.onclick.call(b); };
+    // 黒なしの配合の見本: 実践 11 色でもそのまま（難易度つきの配合の見本のまま）
+    let t = r.api.targetFromRecipe({ C: 6, M: 0, Y: 10, W: 5, K: 0 });
+    r.api.state.target = t;
+    click("pro");
+    assert.strictEqual(r.api.state.target, t);
+    assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
+    // 中間色入りの見本を基本 5 色に: 同じ色の色の見本になる
+    t = r.api.targetFromRecipe({ OY: 8, BR: 2, W: 6 });
+    r.api.state.target = t;
+    r.api.state.drops = { OY: 3 };
+    click("basic");
+    assert.strictEqual(r.api.state.target.recipe, null);
+    assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
+    assert.ok(r.api.state.target.best && !("OY" in r.api.state.target.best.recipe), "基本 5 色で限界を出し直す");
+    assert.strictEqual(Object.values(r.api.state.drops).reduce((a, b) => a + b, 0), 0, "配合は空に戻す");
+    assert.strictEqual(r.els.sharedBanner.hidden, true, "案内は出さない");
+    // 黒入りの見本を実践 11 色に: 同じ色の色の見本になり、黒を使わずに限界を出す
+    t = r.api.targetFromRecipe({ C: 8, Y: 6, W: 4, K: 2 });
+    r.api.state.target = t;
+    click("pro");
+    assert.strictEqual(r.api.state.target.recipe, null);
+    assert.deepStrictEqual(r.api.state.target.rgb, t.rgb);
+    assert.ok(!("K" in r.api.state.target.best.recipe));
+  },
+  "実践 11 色: 作れる色の限界は基本 5 色より悪くならない（中間色で届く色が増える）"() {
+    const r = load(indexScript, "", IDX + ", setPalette");
+    for (const rgb of [[233, 190, 160], [200, 90, 30], [120, 60, 140], [40, 160, 70]]) {
+      const lab = r.api.targetFromRgb(rgb).lab;
+      r.api.setPalette("basic"); const b = r.api.bestRecipeFor(lab).dE;
+      r.api.setPalette("pro"); const p = r.api.bestRecipeFor(lab).dE;
+      assert.ok(p <= b + 0.3, `${rgb}: 基本 ${b.toFixed(2)} / 実践 ${p.toFixed(2)}`);
+    }
+  },
+  "実践 11 色: 専用の結果ページは result.html と本文が同じで、リンクカードだけ違う"() {
+    const body = (f) => read(f).split("<body>")[1];
+    assert.strictEqual(body("result-pro.html"), body("result.html"));
+    assert.ok(read("result-pro.html").includes('og:image" content="https://saxist07.github.io/choshoku-dojo/ogp-pro.png?v=2"'));
+    assert.ok(fs.existsSync(path.join(root, "ogp-pro.png")));
+  },
+  "実践 11 色: シェア文・結果ページ・挑戦リンクに実践 11 色が入る"() {
+    const r = load(indexScript, "", IDX, V2.common, "?mode=gekimuzu&palette=pro");
+    r.api.state.drops = { G: 3, BR: 1 };
+    r.api.showResult();
+    const intent = new URL(r.els.resultPanel.innerHTML.match(/href="([^"]+)"/)[1].replace(/&amp;/g, "&"));
+    assert.match(intent.searchParams.get("text"), /^模型調色道場【げきむず・実践11色】でランク/);
+    const shareUrl = new URL(intent.searchParams.get("url"));
+    assert.strictEqual(shareUrl.pathname, "/choshoku-dojo/result-pro.html", "専用のリンクカードのページへ");
+    const hash = shareUrl.hash;
+    const shared = api.parseShareHash(hash);
+    assert.ok(shared.gekimuzu && shared.palette === "pro");
+    const html = load(resultScript, hash, "judge").els.resultCard.innerHTML;
+    assert.ok(html.includes("／ 実践 11 色</div>"));
+    assert.ok(html.includes('href="index.html' + hash + '">げきむずで同じ見本に挑戦する</a>'));
+    // 実践 11 色のリンクで開くと、そのパレットで始まり URL にも残る
+    const g = load(indexScript, hash, IDX + ", PALETTE");
+    assert.strictEqual(g.api.PALETTE, "pro");
+    assert.strictEqual(g.replaced[g.replaced.length - 1], "/choshoku-dojo/index.html?mode=gekimuzu&palette=pro");
   },
 });
 

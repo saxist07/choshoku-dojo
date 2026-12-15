@@ -10,7 +10,7 @@
     <meta property="og:title" content="模型調色道場の結果" />
     <meta property="og:description" content="シェアされた調色の結果です。同じ見本に挑戦してみよう。" />
     <meta property="og:url" content="https://saxist07.github.io/choshoku-dojo/result.html" />
-    <meta property="og:image" content="https://saxist07.github.io/choshoku-dojo/ogp.png" />
+    <meta property="og:image" content="https://saxist07.github.io/choshoku-dojo/ogp.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content="ja_JP" />
@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="stylesheet" href="style.css?v=11" />
   </head>
   <body>
     <main>
@@ -43,7 +43,7 @@
       </footer>
     </main>
 
-    <script src="common.js?v=7"></script>
+    <script src="common.js?v=8"></script>
     <script>
       "use strict";
 
@@ -58,12 +58,13 @@
             '<a class="finish-btn" href="index.html">模型調色道場で遊ぶ</a>';
           return;
         }
+        setPalette(shared.palette);  // 判定・配合の一例・答え合わせは、シェアした人と同じパレットで
         var isColor = !shared.target;  // 色の見本（画像などから作った見本。配合がない）
         var j = judge(targetOfShared(shared), shared.mine);
         var best = isColor ? bestRecipeFor(j.target.lab) : null;
         var rank = rankWithLimit(j.dE, best ? best.dE : null);
         var score = scoreFromDE(j.dE);
-        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine, shared.gekimuzu);
+        var challengeHref = "index.html" + buildShareHash(shared.difficulty, shared.target || { rgb: shared.rgb }, shared.mine, shared.gekimuzu, shared.palette);
         var recipeHtml;
         if (isColor) {
           recipeHtml = '<div class="recipe"><h3>近づけるための配合の一例<span class="h2-sub">探索で見つけた一番近い配合（ΔE ' + best.dE.toFixed(1) + '）</span></h3>' +
@@ -77,7 +78,8 @@
           '<div class="result-head"><div class="rank">' + rank.rank + '</div>' +
           '<div><div class="r-title">' + rank.title + '</div>' +
           '<div class="r-sub">色差 ΔE ' + j.dE.toFixed(1) + ' ／ ' +
-            (shared.gekimuzu ? 'げきむず（塗料を戻せない一発勝負）' + (isColor ? '・色の見本' : '') : isColor ? '色の見本' : '難易度 ' + DIFFICULTY_LABELS[shared.difficulty]) + '</div></div></div>' +
+            (shared.gekimuzu ? 'げきむず（塗料を戻せない一発勝負）' + (isColor ? '・色の見本' : '') : isColor ? '色の見本' : '難易度 ' + DIFFICULTY_LABELS[shared.difficulty]) +
+            (shared.palette === "pro" ? ' ／ 実践 11 色' : '') + '</div></div></div>' +
           (rank.reached ? '<p class="result-lead">' + rank.comment + '</p>' : '') +
           '<div class="result-score">' +
             '<div class="score-main"><span class="score-label">一致度</span><span class="score-num">' + score + '<small>%</small></span></div>' +
