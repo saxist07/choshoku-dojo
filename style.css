@@ -399,3 +399,7 @@ body.gekimuzu .paint-slider-row input[type="range"] { cursor: default; opacity: 
 /* パレットの切り替え（基本 5 色／実践 11 色）。塗料パレットの見出しの下に横いっぱい */
 .palette-seg { display: flex; margin: 10px 0 12px; border-radius: 12px; }
 .palette-seg button { flex: 1 1 0; }
+
+/* 結果のシェア（X で結果をシェア＋結果画像を保存） */
+.share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.share-row .btn { text-decoration: none; display: inline-flex; align-items: center; }

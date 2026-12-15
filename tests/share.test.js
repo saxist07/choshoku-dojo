@@ -59,7 +59,7 @@ function load(pageScript, hash, exportNames, common = V2.common, search = "") {
     document, window, location, history, () => ({ rowGap: "14px", top: "8px" }));
   return { api, els, seg, paletteBtns, replaced, navigated };
 }
-const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide, canChange";
+const IDX = "state, parseShareHash, buildShareHash, shareIntentUrl, rankFor, judge, siteBaseUrl, scoreFromDE, SHARE_KEY, shareChecksum, mixRGB, rgbToLab, PAINTS, bestAddMoves, targetFromRecipe, targetFromRgb, bestRecipeFor, averageColor, showResult, buildGuide, canChange, resultImageInfo";
 
 const { api } = load(indexScript, "", IDX);
 const T = { C: 10, M: 0, Y: 5, W: 3, K: 1 }, M = { C: 12, M: 0, Y: 6, W: 3, K: 0 };
@@ -457,6 +457,29 @@ Object.assign(tests, {
       drops = Object.assign({}, drops); drops[mv[0].paint.id] = (drops[mv[0].paint.id] || 0) + mv[0].delta; cur = mv[0].dE;
     }
     assert.ok(cur <= 4, "ヒントで ΔE " + cur.toFixed(1) + " " + JSON.stringify(drops));
+  },
+  "結果画像: モード・難易度・パレットの札と、ランク・ΔE・2 色を描く（配合は描かない）"() {
+    let r = load(indexScript, "", IDX);
+    r.api.state.difficulty = "hard";
+    let info = r.api.resultImageInfo(r.api.rankFor(3.2), 3.2, [1, 2, 3]);
+    assert.deepStrictEqual(info.tags, ["難易度 むずかしい"]);
+    assert.strictEqual(info.rank, "A");
+    assert.strictEqual(info.sub, "色差 ΔE 3.2 ／ 一致度 92%");
+    assert.deepStrictEqual(info.mineRgb, [1, 2, 3]);
+    assert.deepStrictEqual(info.targetRgb, r.api.state.target.rgb);
+    assert.ok(!JSON.stringify(info).includes("recipe"), "配合は入れない");
+    r = load(indexScript, "", IDX, V2.common, "?mode=gekimuzu&palette=pro");
+    assert.deepStrictEqual(r.api.resultImageInfo(r.api.rankFor(1), 1, [0, 0, 0]).tags, ["げきむず", "実践 11 色"]);
+    r = load(indexScript, api.buildShareHash(null, { rgb: [233, 190, 160] }), IDX);
+    assert.deepStrictEqual(r.api.resultImageInfo(r.api.rankFor(1), 1, [0, 0, 0]).tags, ["色の見本"]);
+  },
+  "結果画像: 判定画面に「X で結果をシェア」（投稿画面へのリンクのまま）と、画像ができてから出す保存ボタンがある"() {
+    const r = load(indexScript, "", IDX);
+    r.api.state.drops = { C: 3, Y: 2 };
+    r.api.showResult();
+    const html = r.els.resultPanel.innerHTML;
+    assert.match(html, /<a class="btn share-btn" id="shareBtn" href="https:\/\/x\.com\/intent\/tweet\?/);
+    assert.match(html, /<a class="btn" id="saveImageBtn" download="choshoku-dojo-result\.png" hidden>/);
   },
   "パレットを切り替えても見本の色は変わらない（作れる配合ならそのまま、作れなければ色の見本に）"() {
     const r = load(indexScript, "", IDX + ", PALETTE");

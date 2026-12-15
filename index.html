@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <!-- common.js / style.css を変更したら ?v= の番号を上げる（両ページとも。GitHub Pages のキャッシュで新旧が混ざらないように） -->
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
   </head>
   <body class="score-hidden">
     <main>
@@ -750,13 +750,18 @@
           '<div><div class="r-title">' + r.title + '</div>' +
           '<div class="r-sub">' + (state.gekimuzu ? 'げきむず ／ ' : '') + (PALETTE === "pro" ? '実践 11 色 ／ ' : '') + '色差 ΔE ' + dE.toFixed(1) + ' ／ 一致度 ' + scoreFromDE(dE) + '%' + limitNote + '</div></div></div>' +
           '<p class="guide-lead" style="margin-top:12px">' + r.comment + '</p>' +
-          '<a class="btn share-btn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
+          '<div class="share-row">' +
+            '<a class="btn share-btn" id="shareBtn" href="' + escapeHtml(shareIntentUrl(r, dE)) + '" target="_blank" rel="noopener noreferrer">𝕏 で結果をシェア</a>' +
+            '<a class="btn" id="saveImageBtn" download="choshoku-dojo-result.png" hidden>結果画像を保存</a>' +
+          '</div>' +
           recipeHtml;
+        bindShareButton(r, dE);
+        prepareShareImage(resultImageInfo(r, dE, rgb));
         panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
 
-      /* X の投稿画面の URL。リンク先はシェアした結果の専用ページ（result.html） */
-      function shareIntentUrl(rank, dE) {
+      /* 投稿の文章と、リンク先（シェアした結果の専用ページ） */
+      function shareParts(rank, dE) {
         var t = state.target;
         var result = "ランク" + rank.rank + "「" + rank.title + "」（ΔE " + dE.toFixed(1) + "）でした！";
         var tags = [];
@@ -766,7 +771,125 @@
           (state.gekimuzu ? "入れた塗料は戻せない一発勝負。" : "") + (t.recipe ? "同じ見本" : "同じ色") + "に挑戦してみて #模型調色道場";
         // 実践 11 色は専用のリンクカード（ogp-pro.png）を出すため、結果ページを分ける（中身は同じ）
         var url = siteBaseUrl() + (PALETTE === "pro" ? "result-pro.html" : "result.html") + buildShareHash(state.difficulty, t.recipe || { rgb: t.rgb }, state.drops, state.gekimuzu, PALETTE);
-        return "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url);
+        return { text: text, url: url };
+      }
+      /* X の投稿画面の URL */
+      function shareIntentUrl(rank, dE) {
+        var parts = shareParts(rank, dE);
+        return "https://x.com/intent/tweet?text=" + encodeURIComponent(parts.text) + "&url=" + encodeURIComponent(parts.url);
+      }
+
+      /* ================= 結果画像（シェア用） =================
+         判定結果を 1200×675 の PNG に描き、スマホでは共有シートで投稿に添付する（X で 1 枚の画像がきれいに出る比率）。
+         共有シートを使えない環境（主にパソコン）では、これまでどおり X の投稿画面を開き、画像は「結果画像を保存」で渡す。
+         画像はこの端末のブラウザ内で作るだけで、送信・保存はしない。配合はネタバレになるので描かない。 */
+      var shareImage = { id: 0, file: null, url: null };
+      /* 画像に描く内容（テスト用に描画と分けている） */
+      function resultImageInfo(rank, dE, mineRgb) {
+        var t = state.target;
+        var tags = [];
+        if (state.gekimuzu) tags.push("げきむず");
+        else if (t.recipe) tags.push("難易度 " + DIFFICULTY_LABELS[state.difficulty]);
+        if (!t.recipe) tags.push("色の見本");
+        if (PALETTE === "pro") tags.push("実践 11 色");
+        return {
+          rank: rank.rank, title: rank.title,
+          sub: "色差 ΔE " + dE.toFixed(1) + " ／ 一致度 " + scoreFromDE(dE) + "%",
+          tags: tags, targetRgb: t.rgb, mineRgb: mineRgb
+        };
+      }
+      function roundRect(g, x, y, w, h, r) {
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.arcTo(x + w, y, x + w, y + h, r);
+        g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r);
+        g.arcTo(x, y, x + w, y, r);
+        g.closePath();
+      }
+      /* 画像は公開される前提なので、画面のテーマ（ライト／ダーク）によらず固定の配色で描く（OGP 画像と同じ色） */
+      function drawResultImage(canvas, info) {
+        var W = 1200, H = 675, F = '"Noto Sans JP", sans-serif';
+        canvas.width = W; canvas.height = H;
+        var g = canvas.getContext("2d");
+        g.fillStyle = "#eceeec"; g.fillRect(0, 0, W, H);
+        g.fillStyle = "#ffffff"; roundRect(g, 40, 40, W - 80, H - 80, 28); g.fill();
+        g.textBaseline = "alphabetic";
+        // タイトルと、モード・難易度の札
+        g.fillStyle = "#1f2328"; g.font = "900 54px " + F;
+        g.fillText("模型調色道場", 88, 128);
+        var x = 88;
+        g.font = "700 26px " + F;
+        info.tags.forEach(function (tag) {
+          var w = g.measureText(tag).width + 36;
+          var geki = tag === "げきむず";
+          g.fillStyle = geki ? "#7c2d16" : "#f1f3f2"; roundRect(g, x, 160, w, 46, 23); g.fill();
+          g.fillStyle = geki ? "#fbe7e2" : "#3d4651"; g.fillText(tag, x + 18, 192);
+          x += w + 12;
+        });
+        // ランク
+        g.strokeStyle = "#0b7285"; g.lineWidth = 9;
+        g.beginPath(); g.arc(178, 352, 86, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = "#0b7285"; g.font = "900 104px " + F; g.textAlign = "center";
+        g.fillText(info.rank, 178, 389);
+        g.textAlign = "left";
+        g.fillStyle = "#1f2328"; g.font = "900 42px " + F;
+        g.fillText(info.title, 296, 336, 370);
+        g.fillStyle = "#5b6470"; g.font = "700 28px " + F;
+        g.fillText(info.sub, 296, 388, 370);
+        // 見本とあなたの調色
+        [[info.targetRgb, "見本", 680], [info.mineRgb, "あなたの調色", 902]].forEach(function (sw) {
+          g.fillStyle = "rgb(" + sw[0].join(",") + ")"; roundRect(g, sw[2], 226, 210, 230, 24); g.fill();
+          g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2; g.stroke();
+          g.fillStyle = "#1f2328"; g.font = "900 26px " + F; g.fillText(sw[1], sw[2], 500);
+        });
+        // サイトの URL とハッシュタグ
+        g.fillStyle = "#5b6470"; g.font = "700 24px " + F;
+        g.fillText(SITE_URL.replace(/^https:\/\//, "").replace(/\/$/, ""), 88, 588);
+        g.textAlign = "right"; g.fillText("#模型調色道場", W - 88, 588); g.textAlign = "left";
+      }
+      /* 結果画像を作って、共有ボタン・保存ボタンで使えるようにする（判定のたびに作り直す。古い作成は捨てる） */
+      function prepareShareImage(info) {
+        var id = ++shareImage.id;
+        shareImage.file = null;
+        if (shareImage.url) { URL.revokeObjectURL(shareImage.url); shareImage.url = null; }
+        if (typeof document.createElement !== "function") return;
+        var canvas = document.createElement("canvas");
+        if (!canvas.getContext || !canvas.toBlob) return;
+        // 日本語フォントの読み込みを待ってから描く（待てない環境ではそのまま描く）
+        var ready = document.fonts && document.fonts.load
+          ? Promise.all([document.fonts.load('900 54px "Noto Sans JP"'), document.fonts.load('700 26px "Noto Sans JP"')]).catch(function () {})
+          : Promise.resolve();
+        ready.then(function () {
+          if (id !== shareImage.id) return;
+          drawResultImage(canvas, info);
+          canvas.toBlob(function (blob) {
+            if (!blob || id !== shareImage.id) return;
+            shareImage.file = new File([blob], "choshoku-dojo-result.png", { type: "image/png" });
+            shareImage.url = URL.createObjectURL(blob);
+            var save = document.getElementById("saveImageBtn");
+            if (save) { save.href = shareImage.url; save.hidden = false; }
+          }, "image/png");
+        });
+      }
+      /* スマホで画像つきの共有ができるときだけ共有シートを使う（パソコンの共有シートには X がないことが多い） */
+      function canShareImage(file) {
+        return !!(file && typeof navigator !== "undefined" && navigator.share && navigator.canShare &&
+          window.matchMedia && window.matchMedia("(pointer: coarse)").matches &&
+          navigator.canShare({ files: [file] }));
+      }
+      function bindShareButton(rank, dE) {
+        var btn = document.getElementById("shareBtn");
+        var parts = shareParts(rank, dE);
+        btn.addEventListener("click", function (e) {
+          var file = shareImage.file;
+          if (!canShareImage(file)) return;  // 画像がまだない・共有シートが使えない → リンクのまま X の投稿画面へ
+          e.preventDefault();
+          navigator.share({ files: [file], text: parts.text + "\n" + parts.url }).catch(function (err) {
+            if (err && err.name === "AbortError") return;  // 共有をやめただけ
+            window.open(btn.href, "_blank", "noopener");
+          });
+        });
       }
 
       function startTarget(target) {
